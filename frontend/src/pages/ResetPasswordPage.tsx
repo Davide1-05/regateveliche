@@ -1,11 +1,13 @@
 import React, { useState } from 'react'
 import { useSearchParams, useNavigate, Link } from 'react-router-dom'
+import { useTranslation } from 'react-i18next'
 import axios from 'axios'
 import backgroundImg from '../images/background.png'
 
 const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:8000'
 
 function ResetPasswordPage() {
+  const { t } = useTranslation()
   const [searchParams] = useSearchParams()
   const token = searchParams.get('token') || ''
   const navigate = useNavigate()
@@ -19,17 +21,17 @@ function ResetPasswordPage() {
     e.preventDefault()
 
     if (!token) {
-      setStatusMsg({ type: 'error', text: 'Token di recupero non presente nell\'URL o non valido.' })
+      setStatusMsg({ type: 'error', text: t('resetPasswordPage.tokenNotPresentInUrlOrInvalid') })
       return
     }
 
     if (newPassword !== confirmPassword) {
-      setStatusMsg({ type: 'error', text: 'Le due password inserite non coincidono.' })
+      setStatusMsg({ type: 'error', text: t('resetPasswordPage.passwordsDoNotMatch') })
       return
     }
 
     if (newPassword.length < 6) {
-      setStatusMsg({ type: 'error', text: 'La password deve contenere almeno 6 caratteri.' })
+      setStatusMsg({ type: 'error', text: t('resetPasswordPage.passwordMinLength') })
       return
     }
 
@@ -44,7 +46,7 @@ function ResetPasswordPage() {
 
       setStatusMsg({
         type: 'success',
-        text: res.data?.message || 'Password aggiornata con successo! Reindirizzamento al login...'
+        text: res.data?.message || t('resetPasswordPage.passwordUpdatedSuccessfully')
       })
 
       setTimeout(() => {
@@ -53,7 +55,7 @@ function ResetPasswordPage() {
     } catch (err: any) {
       setStatusMsg({
         type: 'error',
-        text: err.response?.data?.detail || 'Errore durante l\'aggiornamento della password. Il link potrebbe essere scaduto.'
+        text: err.response?.data?.detail || t('resetPasswordPage.errorUpdatingPassword')
       })
     } finally {
       setLoading(false)
@@ -73,9 +75,9 @@ function ResetPasswordPage() {
       <div className="relative z-10 w-full max-w-md">
         <div className="bg-white/10 backdrop-blur-md rounded-2xl shadow-xl border border-white/20 p-8 text-white">
           <div className="text-center mb-6">
-            <h1 className="text-2xl font-bold text-white">Reimposta Password</h1>
+            <h1 className="text-2xl font-bold text-white">{t('resetPasswordPage.title')}</h1>
             <p className="text-xs text-blue-200 mt-1">
-              Inserisci la nuova password per il tuo account velico
+              {t('resetPasswordPage.subtitle')}
             </p>
           </div>
 
@@ -94,20 +96,20 @@ function ResetPasswordPage() {
           {!token ? (
             <div className="text-center py-4">
               <p className="text-sm text-amber-200 mb-4">
-                Nessun token di verifica fornito. Richiedi un nuovo link dalla pagina di login.
+                {t('resetPasswordPage.noTokenProvided')}
               </p>
               <Link
                 to="/login"
                 className="inline-block px-5 py-2.5 rounded-xl bg-cyan-500 text-blue-950 font-bold text-xs hover:bg-cyan-400 transition-colors"
               >
-                Torna al Login
+                {t('resetPasswordPage.returnToLogin')}
               </Link>
             </div>
           ) : (
             <form onSubmit={handleSubmit} className="space-y-4">
               <div>
                 <label className="block text-xs uppercase tracking-wider text-blue-100 mb-1">
-                  Nuova Password
+                  {t('resetPasswordPage.newPassword')}
                 </label>
                 <input
                   type="password"
@@ -122,7 +124,7 @@ function ResetPasswordPage() {
 
               <div>
                 <label className="block text-xs uppercase tracking-wider text-blue-100 mb-1">
-                  Conferma Nuova Password
+                  {t('resetPasswordPage.confirmNewPassword')}
                 </label>
                 <input
                   type="password"
@@ -140,12 +142,12 @@ function ResetPasswordPage() {
                 disabled={loading || !newPassword}
                 className="w-full bg-gradient-to-r from-cyan-400 to-blue-400 text-blue-900 py-3 rounded-lg font-bold hover:from-cyan-300 hover:to-blue-300 transition-all shadow-md disabled:opacity-50 disabled:cursor-not-allowed mt-2"
               >
-                {loading ? 'Salvataggio...' : 'Conferma Nuova Password'}
+                {loading ? t('resetPasswordPage.saving') : t('resetPasswordPage.confirmNewPasswordBtn')}
               </button>
 
               <div className="text-center pt-2">
                 <Link to="/login" className="text-xs text-cyan-200 hover:text-white transition-colors">
-                  ← Annulla e torna al login
+                  {t('resetPasswordPage.backToLogin')}
                 </Link>
               </div>
             </form>

@@ -120,7 +120,7 @@ const UserProfileDrawer: React.FC<{ onLogout?: () => void }> = ({ onLogout }) =>
     if (!file) return;
 
     if (!file.type.startsWith('image/')) {
-      alert('Seleziona un formato immagine valido (PNG, JPG, WEBP).');
+      alert(t('profileDrawer.validImageFormats'));
       return;
     }
 
@@ -240,9 +240,9 @@ const UserProfileDrawer: React.FC<{ onLogout?: () => void }> = ({ onLogout }) =>
   };
 
   const statusConfig = {
-    available: { label: 'Disponibile', color: 'bg-emerald-500', text: menuTheme === 'dark' ? 'text-emerald-300' : 'text-emerald-600' },
-    racing: { label: 'In Regata', color: 'bg-amber-500', text: menuTheme === 'dark' ? 'text-amber-300' : 'text-amber-600' },
-    offline: { label: 'Non disturbare', color: 'bg-slate-400', text: menuTheme === 'dark' ? 'text-slate-400' : 'text-slate-500' }
+    available: { label: t('profileDrawer.statusAvailable'), color: 'bg-emerald-500', text: menuTheme === 'dark' ? 'text-emerald-300' : 'text-emerald-600' },
+    racing: { label: t('profileDrawer.statusRacing'), color: 'bg-amber-500', text: menuTheme === 'dark' ? 'text-amber-300' : 'text-amber-600' },
+    offline: { label: t('profileDrawer.statusOffline'), color: 'bg-slate-400', text: menuTheme === 'dark' ? 'text-slate-400' : 'text-slate-500' }
   };
 
   const displayName = userData?.fullName || 'Davide Capitano';
@@ -355,7 +355,7 @@ const UserProfileDrawer: React.FC<{ onLogout?: () => void }> = ({ onLogout }) =>
                     : 'bg-white border-slate-200 hover:border-slate-300 shadow-sm'
                 }`}
               >
-                <span className={isDark ? 'text-slate-400' : 'text-slate-500'}>Stato operativo:</span>
+                <span className={isDark ? 'text-slate-400' : 'text-slate-500'}>{t('profileDrawer.operationalStatus')}</span>
                 <div className="flex items-center gap-1.5">
                   <span className={`w-2 h-2 rounded-full ${statusConfig[status].color}`} />
                   <span className={`font-medium ${statusConfig[status].text}`}>{statusConfig[status].label}</span>
@@ -367,7 +367,7 @@ const UserProfileDrawer: React.FC<{ onLogout?: () => void }> = ({ onLogout }) =>
             <div className={`max-h-[65vh] overflow-y-auto divide-y ${isDark ? 'divide-slate-800/80' : 'divide-slate-100'}`}>
               <div className="p-2 space-y-0.5">
                 <span className={`px-3 pt-2 pb-1 text-[11px] font-bold uppercase tracking-wider block ${isDark ? 'text-slate-400' : 'text-slate-400'}`}>
-                  Il Mio Spazio
+                  {t('profileDrawer.mySpace')}
                 </span>
 
                 <Link
@@ -381,12 +381,12 @@ const UserProfileDrawer: React.FC<{ onLogout?: () => void }> = ({ onLogout }) =>
                     <svg className="w-4 h-4 text-emerald-500 flex-shrink-0" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24">
                       <path strokeLinecap="round" strokeLinejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
                     </svg>
-                    <span>Iscrizioni & Regate</span>
+                    <span>{t('profileDrawer.registrationsRegattas')}</span>
                   </div>
                   <span className={`text-[11px] font-semibold px-2 py-0.5 rounded-full border ${
                     isDark ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/30' : 'bg-emerald-50 text-emerald-700 border-emerald-200'
                   }`}>
-                    Live
+                    {t('profileDrawer.live')}
                   </span>
                 </Link>
 
@@ -400,7 +400,7 @@ const UserProfileDrawer: React.FC<{ onLogout?: () => void }> = ({ onLogout }) =>
                   <svg className="w-4 h-4 text-cyan-500 flex-shrink-0" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24">
                     <path strokeLinecap="round" strokeLinejoin="round" d="M9 20l-5.447-2.724A1 1 0 013 16.382V5.618a1 1 0 011.447-.894L9 7m0 13l6-3m-6 3V7m6 10l4.553 2.276A1 1 0 0021 18.382V7.618a1 1 0 00-.553-.894L15 4m0 13V4m0 0L9 7" />
                   </svg>
-                  <span>Mappa & Live Tracking</span>
+                  <span>{t('profileDrawer.mapLiveTracking')}</span>
                 </Link>
 
                 <Link
@@ -413,14 +413,14 @@ const UserProfileDrawer: React.FC<{ onLogout?: () => void }> = ({ onLogout }) =>
                   <svg className="w-4 h-4 text-amber-500 flex-shrink-0" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24">
                     <path strokeLinecap="round" strokeLinejoin="round" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4" />
                   </svg>
-                  <span>Circoli Velici Affiliati</span>
+                  <span>{t('profileDrawer.affiliatedSailingClubs')}</span>
                 </Link>
               </div>
 
               {/* SEZIONE DOCUMENTI & CREDENZIALI RECUPERO */}
               <div className="p-2 space-y-0.5">
                 <span className={`px-3 pt-2 pb-1 text-[11px] font-bold uppercase tracking-wider block ${isDark ? 'text-slate-400' : 'text-slate-400'}`}>
-                  Documenti & Accreditamento
+                  {t('profileDrawer.documentsAccreditation')}
                 </span>
 
                 <button
@@ -441,12 +441,12 @@ const UserProfileDrawer: React.FC<{ onLogout?: () => void }> = ({ onLogout }) =>
                       </svg>
                     </div>
                     <div>
-                      <span className="font-medium block leading-tight">Tessera FIV & Visita</span>
-                      <span className="text-[11px] text-slate-400">Idoneità Agonistica</span>
+                      <span className="font-medium block leading-tight">{t('profileDrawer.fivCardVisit')}</span>
+                      <span className="text-[11px] text-slate-400">{t('profileDrawer.sportingEligibility')}</span>
                     </div>
                   </div>
                   <span className="text-[10px] bg-emerald-500/20 text-emerald-400 font-bold px-2 py-0.5 rounded-full border border-emerald-500/30">
-                    ATTIVA
+                    {t('profileDrawer.active')}
                   </span>
                 </button>
 
@@ -469,12 +469,12 @@ const UserProfileDrawer: React.FC<{ onLogout?: () => void }> = ({ onLogout }) =>
                       </svg>
                     </div>
                     <div>
-                      <span className="font-medium block leading-tight">Recupero & Credenziali</span>
-                      <span className="text-[11px] text-purple-300 font-semibold">QR Check-in & Tablet</span>
+                      <span className="font-medium block leading-tight">{t('profileDrawer.recoveryCredentials')}</span>
+                      <span className="text-[11px] text-purple-300 font-semibold">{t('profileDrawer.qrCheckinTablet')}</span>
                     </div>
                   </div>
                   <span className="text-[10px] bg-purple-500/20 text-purple-300 font-bold px-2 py-0.5 rounded-full border border-purple-500/30">
-                    CHECK-IN
+                    {t('profileDrawer.checkin')}
                   </span>
                 </button>
 
@@ -496,18 +496,18 @@ const UserProfileDrawer: React.FC<{ onLogout?: () => void }> = ({ onLogout }) =>
                       </svg>
                     </div>
                     <div>
-                      <span className="font-medium block leading-tight">Scheda Velista & Foto</span>
-                      <span className="text-[11px] text-slate-400">Database Sincronizzato</span>
+                      <span className="font-medium block leading-tight">{t('profileDrawer.sailorProfilePhoto')}</span>
+                      <span className="text-[11px] text-slate-400">{t('profileDrawer.syncedDatabase')}</span>
                     </div>
                   </div>
-                  <span className="text-xs text-cyan-400 font-medium">Modifica</span>
+                  <span className="text-xs text-cyan-400 font-medium">{t('profileDrawer.modify')}</span>
                 </button>
               </div>
 
               {/* Personalizzazione Tema */}
               <div className="p-2 space-y-0.5">
                 <span className={`px-3 pt-2 pb-1 text-[11px] font-bold uppercase tracking-wider block ${isDark ? 'text-slate-400' : 'text-slate-400'}`}>
-                  Personalizzazione Menu
+                  {t('profileDrawer.menuCustomization')}
                 </span>
 
                 <div className={`flex items-center justify-between px-3 py-2 text-sm ${isDark ? 'text-slate-300' : 'text-slate-700'}`}>
@@ -521,7 +521,7 @@ const UserProfileDrawer: React.FC<{ onLogout?: () => void }> = ({ onLogout }) =>
                         <path strokeLinecap="round" strokeLinejoin="round" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z" />
                       </svg>
                     )}
-                    <span>Tema Menu ({isDark ? 'Scuro' : 'Chiaro'})</span>
+                    <span>{t('profileDrawer.menuTheme', { theme: isDark ? t('profileDrawer.dark') : t('profileDrawer.light') })}</span>
                   </div>
 
                   <button
@@ -584,8 +584,8 @@ const UserProfileDrawer: React.FC<{ onLogout?: () => void }> = ({ onLogout }) =>
                     </svg>
                   </div>
                   <div>
-                    <h2 className="text-base font-bold text-white leading-snug">Passaporto del Concorrente</h2>
-                    <p className="text-xs text-slate-400">Federazione Italiana Vela & Identità di Bordo</p>
+                    <h2 className="text-base font-bold text-white leading-snug">{t('profileDrawer.competitorPassport')}</h2>
+                    <p className="text-xs text-slate-400">{t('profileDrawer.italianSailingFederation')}</p>
                   </div>
                 </div>
 
@@ -609,7 +609,7 @@ const UserProfileDrawer: React.FC<{ onLogout?: () => void }> = ({ onLogout }) =>
                       : 'border-transparent text-slate-400 hover:text-slate-200'
                   }`}
                 >
-                  Tessera FIV
+                  {t('profileDrawer.fivCardTab')}
                 </button>
                 <button
                   onClick={() => setActiveTab('credenziali')}
@@ -619,7 +619,7 @@ const UserProfileDrawer: React.FC<{ onLogout?: () => void }> = ({ onLogout }) =>
                       : 'border-transparent text-slate-400 hover:text-slate-200'
                   }`}
                 >
-                  Check-in & Credenziali
+                  {t('profileDrawer.checkinCredentialsTab')}
                 </button>
                 <button
                   onClick={() => setActiveTab('anagrafica')}
@@ -629,7 +629,7 @@ const UserProfileDrawer: React.FC<{ onLogout?: () => void }> = ({ onLogout }) =>
                       : 'border-transparent text-slate-400 hover:text-slate-200'
                   }`}
                 >
-                  Anagrafica & Foto
+                  {t('profileDrawer.profilePhotoTab')}
                 </button>
               </div>
 
@@ -648,9 +648,9 @@ const UserProfileDrawer: React.FC<{ onLogout?: () => void }> = ({ onLogout }) =>
                       <div className="flex items-start justify-between relative z-10">
                         <div>
                           <span className="text-[10px] font-bold uppercase tracking-widest text-cyan-300">
-                            FEDERAZIONE ITALIANA VELA
+                            {t('profileDrawer.italianSailingFederationLabel')}
                           </span>
-                          <h4 className="text-lg font-extrabold tracking-wide text-white mt-0.5">TESSERA ATLETA</h4>
+                          <h4 className="text-lg font-extrabold tracking-wide text-white mt-0.5">{t('profileDrawer.athleteCard')}</h4>
                         </div>
                         <div className="w-9 h-7 rounded-md bg-amber-400/20 border border-amber-300/40 flex items-center justify-center">
                           <div className="w-5 h-4 border border-amber-300/40 rounded-sm grid grid-cols-2 gap-0.5 p-0.5">
@@ -662,7 +662,7 @@ const UserProfileDrawer: React.FC<{ onLogout?: () => void }> = ({ onLogout }) =>
 
                       <div className="my-5 relative z-10">
                         <span className="text-[10px] uppercase tracking-wider text-slate-400 block mb-1">
-                          Numero Licenza Federale
+                          {t('profileDrawer.federationLicenseNumber')}
                         </span>
                         <div className="flex items-center gap-3">
                           <span className="text-2xl font-mono font-black tracking-widest text-cyan-200">
@@ -673,14 +673,14 @@ const UserProfileDrawer: React.FC<{ onLogout?: () => void }> = ({ onLogout }) =>
 
                       <div className="flex items-end justify-between pt-2 border-t border-white/10 relative z-10">
                         <div>
-                          <span className="text-[9px] uppercase tracking-wider text-slate-400 block">Titolare</span>
+                          <span className="text-[9px] uppercase tracking-wider text-slate-400 block">{t('profileDrawer.holder')}</span>
                           <span className="text-sm font-bold text-white">{displayName}</span>
                         </div>
                         <div className="text-right">
-                          <span className="text-[9px] uppercase tracking-wider text-slate-400 block">Stato</span>
+                          <span className="text-[9px] uppercase tracking-wider text-slate-400 block">{t('profileDrawer.status')}</span>
                           <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">
                             <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
-                            AGONISTICA
+                            {t('profileDrawer.agonistica')}
                           </span>
                         </div>
                       </div>
@@ -695,11 +695,11 @@ const UserProfileDrawer: React.FC<{ onLogout?: () => void }> = ({ onLogout }) =>
                         </div>
                         <div>
                           <span className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider block">
-                            Visita Medico-Sportiva
+                            {t('profileDrawer.medicalSportsVisit')}
                           </span>
-                          <p className="text-sm font-bold text-white mt-0.5">Idoneità Agonistica B1</p>
+                          <p className="text-sm font-bold text-white mt-0.5">{t('profileDrawer.agonisticEligibilityB1')}</p>
                           <span className="inline-block mt-1 text-xs text-emerald-400 font-medium">
-                            Scadenza: 31 Dicembre 2026
+                            {t('profileDrawer.expirationDecember312026')}
                           </span>
                         </div>
                       </div>
@@ -712,11 +712,11 @@ const UserProfileDrawer: React.FC<{ onLogout?: () => void }> = ({ onLogout }) =>
                         </div>
                         <div>
                           <span className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider block">
-                            Copertura Assicurativa
+                            {t('profileDrawer.insuranceCoverage')}
                           </span>
-                          <p className="text-sm font-bold text-white mt-0.5">Polizza RC Regata</p>
+                          <p className="text-sm font-bold text-white mt-0.5">{t('profileDrawer.regataRCInsurance')}</p>
                           <span className="inline-block mt-1 text-xs text-cyan-400 font-medium">
-                            Massimale World Sailing OK
+                            {t('profileDrawer.worldSailingDeductibleOK')}
                           </span>
                         </div>
                       </div>
@@ -752,23 +752,23 @@ const UserProfileDrawer: React.FC<{ onLogout?: () => void }> = ({ onLogout }) =>
                           <rect x="68" y="82" width="12" height="8" />
                         </svg>
                         <span className="absolute bottom-1 text-[8px] font-black uppercase text-slate-500 tracking-tighter">
-                          FIV CHECK-IN
+                          {t('profileDrawer.fivCheckin')}
                         </span>
                       </div>
 
                       <div className="flex-1 text-center sm:text-left">
                         <div className="flex items-center justify-center sm:justify-start gap-2">
                           <span className="text-[10px] font-bold uppercase tracking-widest text-purple-400 bg-purple-500/10 px-2 py-0.5 rounded-full border border-purple-500/20">
-                            Check-in Ufficiale
+                            {t('profileDrawer.officialCheckin')}
                           </span>
                           <span className="text-xs text-emerald-400 font-semibold flex items-center gap-1">
                             <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-ping" />
-                            Pronto per la Segreteria
+                            {t('profileDrawer.readyForTheOffice')}
                           </span>
                         </div>
-                        <h4 className="text-base font-bold text-white mt-1">Badge Rapido di Accreditamento</h4>
+                        <h4 className="text-base font-bold text-white mt-1">{t('profileDrawer.quickAccreditationBadge')}</h4>
                         <p className="text-xs text-slate-400 mt-1">
-                          Mostra questo QR Code al comitato di gara o alla giuria per verificare licenza, visita medica e stazza in un istante.
+                          {t('profileDrawer.qrCodeDescription')}
                         </p>
 
                         <div className="flex items-center justify-center sm:justify-start gap-3 mt-3">
@@ -784,7 +784,7 @@ const UserProfileDrawer: React.FC<{ onLogout?: () => void }> = ({ onLogout }) =>
                             }}
                             className="text-xs text-slate-300 hover:text-white underline underline-offset-4"
                           >
-                            {copiedCode ? 'Copiato!' : 'Copia PIN'}
+                            {copiedCode ? t('profileDrawer.copied') : t('profileDrawer.copyPin')}
                           </button>
                         </div>
                       </div>
@@ -796,10 +796,10 @@ const UserProfileDrawer: React.FC<{ onLogout?: () => void }> = ({ onLogout }) =>
                         <svg className="w-4 h-4 text-cyan-400" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24">
                           <path strokeLinecap="round" strokeLinejoin="round" d="M12 18h.01M8 21h8a2 2 0 002-2V5a2 2 0 00-2-2H8a2 2 0 00-2 2v14a2 2 0 002 2z" />
                         </svg>
-                        Accesso Tablet di Bordo & Recupero Dispositivo
+                        {t('profileDrawer.tabletAccessRecovery')}
                       </h4>
                       <p className="text-xs text-slate-400">
-                        Devi autenticare il tablet stagno al timone o reimpostare le credenziali su un altro dispositivo?
+                        {t('profileDrawer.authenticateTabletDescription')}
                       </p>
 
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1">
@@ -812,7 +812,7 @@ const UserProfileDrawer: React.FC<{ onLogout?: () => void }> = ({ onLogout }) =>
                           <svg className="w-4 h-4 flex-shrink-0" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24">
                             <path strokeLinecap="round" strokeLinejoin="round" d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" />
                           </svg>
-                          <span>{resetEmailSent ? 'Link Inviato alla Mail!' : 'Invia Link Reset ad Email'}</span>
+                          <span>{resetEmailSent ? t('profileDrawer.linkSentToEmail') : t('profileDrawer.sendResetLinkToEmail')}</span>
                         </button>
 
                         {/* Download Pass Digitale */}
@@ -824,7 +824,7 @@ const UserProfileDrawer: React.FC<{ onLogout?: () => void }> = ({ onLogout }) =>
                           <svg className="w-4 h-4 flex-shrink-0" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24">
                             <path strokeLinecap="round" strokeLinejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
                           </svg>
-                          <span>Scarica Pass Concorrente</span>
+                          <span>{t('profileDrawer.downloadCompetitorPass')}</span>
                         </button>
                       </div>
                     </div>
@@ -833,7 +833,7 @@ const UserProfileDrawer: React.FC<{ onLogout?: () => void }> = ({ onLogout }) =>
                     <div className="p-4 rounded-2xl bg-slate-900/90 border border-slate-800 flex items-center justify-between">
                       <div className="min-w-0 flex-1 pr-3">
                         <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">
-                          Token di Bordo (App & Tattica RTK)
+                          {t('profileDrawer.onboardToken')}
                         </span>
                         <p className="text-xs font-mono text-slate-300 truncate mt-0.5">
                           {`REG-${(userData.fivNumber || '883920').replace(/[^0-9]/g, '')}-AUTH-X9`}
@@ -848,7 +848,7 @@ const UserProfileDrawer: React.FC<{ onLogout?: () => void }> = ({ onLogout }) =>
                         }}
                         className="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs text-cyan-300 border border-slate-700 transition-colors shrink-0"
                       >
-                        {copiedToken ? 'Copiato!' : 'Copia Token'}
+                        {copiedToken ? t('profileDrawer.copied') : t('profileDrawer.copyToken')}
                       </button>
                     </div>
                   </div>
@@ -881,9 +881,9 @@ const UserProfileDrawer: React.FC<{ onLogout?: () => void }> = ({ onLogout }) =>
                       </div>
 
                       <div className="flex-1 text-center sm:text-left">
-                        <h4 className="text-sm font-bold text-white">Foto Profilo Sincronizzata</h4>
+                        <h4 className="text-sm font-bold text-white">{t('profileDrawer.synchronizedProfilePhoto')}</h4>
                         <p className="text-xs text-slate-400 mt-1">
-                          Immagine memorizzata nel database PostgreSQL.
+                          {t('profileDrawer.imageStoredInPostgreSQLDatabase')}
                         </p>
                         
                         <div className="flex flex-wrap items-center justify-center sm:justify-start gap-2 mt-3">
@@ -892,7 +892,7 @@ const UserProfileDrawer: React.FC<{ onLogout?: () => void }> = ({ onLogout }) =>
                             onClick={() => fileInputRef.current?.click()}
                             className="px-3.5 py-1.5 rounded-xl bg-cyan-600 hover:bg-cyan-500 text-white text-xs font-semibold transition-all shadow-md"
                           >
-                            Carica nuova foto
+                            {t('profileDrawer.uploadNewPhoto')}
                           </button>
                         </div>
                       </div>
@@ -901,7 +901,7 @@ const UserProfileDrawer: React.FC<{ onLogout?: () => void }> = ({ onLogout }) =>
                     <div className="p-4 rounded-2xl bg-slate-900/90 border border-slate-800 flex items-center justify-between">
                       <div>
                         <span className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider block">
-                          Nome Completo (Database)
+                          {t('profileDrawer.fullNameDatabase')}
                         </span>
                         <p className="text-base font-bold text-white mt-0.5">{displayName}</p>
                       </div>
@@ -913,18 +913,18 @@ const UserProfileDrawer: React.FC<{ onLogout?: () => void }> = ({ onLogout }) =>
                     <div className="p-4 rounded-2xl bg-slate-900/90 border border-slate-800 flex items-center justify-between">
                       <div>
                         <span className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider block">
-                          Indirizzo Email Ufficiale
+                          {t('profileDrawer.officialEmail')}
                         </span>
                         <p className="text-sm font-mono text-slate-200 mt-0.5">{displayEmail}</p>
                       </div>
                       <button
                         onClick={() => {
                           navigator.clipboard.writeText(displayEmail);
-                          alert('Email copiata!');
+                          alert(t('profileDrawer.copiedEmail'));
                         }}
                         className="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs text-slate-300 transition-colors"
                       >
-                        Copia
+                        {t('profileDrawer.copy')}
                       </button>
                     </div>
                   </div>
@@ -934,13 +934,13 @@ const UserProfileDrawer: React.FC<{ onLogout?: () => void }> = ({ onLogout }) =>
               {/* Footer Modal */}
               <div className="p-4 px-6 bg-slate-900/90 border-t border-slate-800 flex items-center justify-between">
                 <span className="text-[11px] text-slate-500">
-                  Standard World Sailing & FIV eIDAS
+                  {t('profileDrawer.worldSailingFIVeIDAS')}
                 </span>
                 <button
                   onClick={() => setIsModalOpen(false)}
                   className="px-6 py-2.5 rounded-xl bg-cyan-600 hover:bg-cyan-500 text-white text-xs font-bold transition-all shadow-lg hover:shadow-cyan-500/25"
                 >
-                  Chiudi
+                  {t('profileDrawer.close')}
                 </button>
               </div>
             </div>
