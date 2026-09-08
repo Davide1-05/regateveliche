@@ -225,6 +225,7 @@ export function RegattaRegistrationPage() {
 
       const payload = {
         regatta_id: regattaId,
+        boat_name: boatDetails.boatName,
         boat_class: boatDetails.classType,
         hull_number: boatDetails.hullId || null,
         sail_number: boatDetails.sailNumber,
