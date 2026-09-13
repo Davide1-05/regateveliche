@@ -59,8 +59,8 @@ const BUOY_COLORS: Record<string, string> = {
 const BUOY_LABELS: Record<string, string> = {
   windward: 'W',
   leeward: 'L',
-  gate_left: 'LA', // Left A - Gate buoy A (left side)
-  gate_right: 'LB', // Left B - Gate buoy B (right side)
+  gate_left: 'LA',
+  gate_right: 'LB',
   finish: 'F',
 };
 
@@ -156,10 +156,12 @@ const BuoyMapManager: React.FC<BuoyMapManagerProps> = ({
     setNextLetterIndex(index);
   };
 
-  // Initialize Map
+  // 1. Inizializzazione Mappa (Eseguita una sola volta)
   useEffect(() => {
     if (!mapRef.current) {
-      const map = L.map('buoy-map').setView([centerLat, centerLon], zoom);
+      const initialLat = Number(centerLat) || 44.0;
+      const initialLon = Number(centerLon) || 10.0;
+      const map = L.map('buoy-map').setView([initialLat, initialLon], zoom);
 
       L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
         attribution: '&copy; OpenStreetMap contributors &copy; CARTO',
@@ -168,6 +170,11 @@ const BuoyMapManager: React.FC<BuoyMapManagerProps> = ({
       }).addTo(map);
 
       mapRef.current = map;
+
+      // Forza il ricalcolo delle dimensioni del contenitore Leaflet
+      setTimeout(() => {
+        map.invalidateSize();
+      }, 200);
     }
 
     return () => {
@@ -176,6 +183,20 @@ const BuoyMapManager: React.FC<BuoyMapManagerProps> = ({
         mapRef.current = null;
       }
     };
+  }, []);
+
+  // 2. Ascoltatore Reattivo per Spostamento Dinamico (Pan/FlyTo alle coordinate della regata)
+  useEffect(() => {
+    if (mapRef.current && centerLat != null && centerLon != null) {
+      const lat = Number(centerLat);
+      const lon = Number(centerLon);
+      if (!isNaN(lat) && !isNaN(lon)) {
+        mapRef.current.setView([lat, lon], zoom);
+        setTimeout(() => {
+          mapRef.current?.invalidateSize();
+        }, 150);
+      }
+    }
   }, [centerLat, centerLon, zoom]);
 
   // Universal Buoy Delete Function
@@ -226,7 +247,7 @@ const BuoyMapManager: React.FC<BuoyMapManagerProps> = ({
     markersRef.current.forEach((marker) => marker.remove());
     markersRef.current.clear();
 
-    // 1. Disegna i Marker
+    // Disegna i Marker
     buoys.forEach((buoy, index) => {
       const currentKey = getBuoyKey(buoy, index);
       const isSelected = selectedKey === currentKey;
@@ -234,7 +255,6 @@ const BuoyMapManager: React.FC<BuoyMapManagerProps> = ({
 
       const marker = L.marker([buoy.latitude, buoy.longitude], { icon }).addTo(map);
 
-      // Create a closure to capture the current buoy's values for popup
       const buoyLetter = buoy.mark_letter;
       const buoyType = buoy.mark_type;
       const buoyLat = buoy.latitude.toFixed(5);
@@ -279,7 +299,7 @@ const BuoyMapManager: React.FC<BuoyMapManagerProps> = ({
       markersRef.current.set(currentKey, marker);
     });
 
-    // 2. Disegna SOLO la linea tra le prime due boe di tipo Finish
+    // Disegna la linea Finish
     const finishes = buoys.filter((b) => b.mark_type === 'finish');
     if (finishes.length >= 2) {
       const finishLine = L.polyline(
@@ -288,7 +308,7 @@ const BuoyMapManager: React.FC<BuoyMapManagerProps> = ({
           [finishes[1].latitude, finishes[1].longitude],
         ],
         {
-          color: '#8b5cf6', // Viola Finish
+          color: '#8b5cf6',
           weight: 3.5,
           dashArray: '6, 6',
           opacity: 0.95,
@@ -452,8 +472,6 @@ const BuoyMapManager: React.FC<BuoyMapManagerProps> = ({
     };
   }, [isPlacingMode]);
 
-  const getBuoyCountByType = (type: string) => buoys.filter((b) => b.mark_type === type).length;
-
   return (
     <div className="flex flex-col h-full bg-slate-800 rounded-xl border border-slate-700 shadow-xl overflow-hidden">
       {/* Header */}
@@ -543,7 +561,7 @@ const BuoyMapManager: React.FC<BuoyMapManagerProps> = ({
                       <span className="text-xs text-white">{t(`buoyMapManager.${type}`)}</span>
                     </div>
                     <span className="text-xs text-slate-400">
-                      {getBuoyCountByType(type)}
+                      {buoys.filter((b) => b.mark_type === type).length}
                     </span>
                   </button>
                 ))}
@@ -596,7 +614,6 @@ const BuoyMapManager: React.FC<BuoyMapManagerProps> = ({
                           </span>
                         </div>
 
-                        {/* Pulsante Cestino */}
                         <button
                           onClick={(e) => {
                             e.stopPropagation();

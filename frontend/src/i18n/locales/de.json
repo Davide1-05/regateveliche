@@ -351,6 +351,17 @@
     "phrf": "PHRF",
     "classic": "Klassische Yachten (CIM)"
   },
+  "crewRoles": {
+    "skipper": "Skipper",
+    "skipperResponsible": "Skipper (Schiffsführer)",
+    "helm": "Steuermann",
+    "tactician": "Taktiker",
+    "trimmer": "Trimmer",
+    "bowman": "Vorschiffsmann / Bowman",
+    "crew": "Crew",
+    "crewMember": "Crewmitglied",
+    "unlimited": "Unbegrenzt"
+  },
   "resetPasswordPage": {
     "title": "Passwort Zurücksetzen",
     "subtitle": "Geben Sie ein neues Passwort für Ihr Segelkonto ein",
@@ -389,7 +400,7 @@
     "syncedDatabase": "Synchronisierte Datenbank",
     "modify": "Ändern",
     "menuCustomization": "Menü-Anpassung",
-    "menuTheme": "Menü-Thema ({theme})",
+    "menuTheme": "Menü-Thema ({{theme}})",
     "dark": "Dunkel",
     "light": "Hell",
     "logout": "Abmelden",

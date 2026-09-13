@@ -28,7 +28,6 @@ function LoginPage() {
   const [forgotLoading, setForgotLoading] = useState(false)
   const [forgotMessage, setForgotMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null)
 
-  // Validazione derivata da login.js
   const validateForm = (): string[] => {
     const errors: string[] = []
     if (!isValidEmail(email)) {
@@ -41,13 +40,11 @@ function LoginPage() {
   }
 
   const handleBlurValidation = () => {
-    // Validazione dinamica al cambio/perdita di fuoco come in login.js
     if (email || password) {
       setValidationErrors(validateForm())
     }
   }
 
-  // Prevenzione submit accidentale con Enter (concetto da register.js)
   const handleKeyDown = (e: React.KeyboardEvent<HTMLFormElement>) => {
     if (e.key === 'Enter' && (e.target as HTMLElement).tagName === 'INPUT') {
       e.preventDefault()
@@ -75,6 +72,7 @@ function LoginPage() {
 
       localStorage.setItem('access_token', response.data.access_token)
       localStorage.setItem('token_type', response.data.token_type || 'bearer')
+      localStorage.setItem('user_role', response.data.role || 'sailor')
       navigate('/dashboard')
     } catch (err: any) {
       if (axios.isAxiosError(err)) {
@@ -143,7 +141,6 @@ function LoginPage() {
           <h1 className="text-3xl font-bold text-center text-white mb-2">{t('login.title')}</h1>
           <p className="text-center text-blue-200 mb-6">{t('login.signIn')}</p>
 
-          {/* Errori di validazione (login.js showErrors) */}
           {validationErrors.length > 0 && (
             <div className="mb-4 p-3 bg-red-500/20 border border-red-400/40 rounded-lg space-y-1">
               {validationErrors.map((err, idx) => (
@@ -152,7 +149,6 @@ function LoginPage() {
             </div>
           )}
 
-          {/* Errore API Backend */}
           {apiError && (
             <div className="mb-4 p-3 bg-red-500/20 border border-red-400/40 rounded-lg">
               <p className="text-sm text-red-200 text-center font-semibold">{apiError}</p>

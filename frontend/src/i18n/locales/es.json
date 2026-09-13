@@ -353,6 +353,17 @@
     "phrf": "PHRF",
     "classic": "Yates Clásicos (CIM)"
   },
+  "crewRoles": {
+    "skipper": "Patrón",
+    "skipperResponsible": "Patrón (Responsable)",
+    "helm": "Timonel / Caña",
+    "tactician": "Táctico",
+    "trimmer": "Trimmer / Regulador",
+    "bowman": "Proel",
+    "crew": "Tripulación",
+    "crewMember": "Tripulante",
+    "unlimited": "Ilimitado"
+  },
   "resetPasswordPage": {
     "title": "Restablecer Contraseña",
     "subtitle": "Introduce una nueva contraseña para tu cuenta náutica",
@@ -391,7 +402,7 @@
     "syncedDatabase": "Base de Datos Sincronizada",
     "modify": "Modificar",
     "menuCustomization": "Personalización del Menú",
-    "menuTheme": "Tema del Menú ({theme})",
+    "menuTheme": "Tema del Menú ({{theme}})",
     "dark": "Oscuro",
     "light": "Claro",
     "logout": "Cerrar Sesión",

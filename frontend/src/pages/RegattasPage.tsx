@@ -69,9 +69,26 @@ const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:8000'
 const DEFAULT_CENTER_LAT = 44.0
 const DEFAULT_CENTER_LON = 10.0
 
+const INITIAL_FORM_DATA = {
+  name: '',
+  code: '',
+  organizer_id: '',
+  start_date: '',
+  end_date: '',
+  latitude: '',
+  longitude: '',
+  scoring_class: 'ORC',
+  status: 'planning',
+}
+
 export function RegattasPage() {
   const { t } = useTranslation()
   const navigate = useNavigate()
+
+  // Controllo RBAC: verifica se l'utente ha privilegi di amministratore
+  const userRole = localStorage.getItem('user_role') || 'sailor'
+  const isAdmin = userRole.toLowerCase() === 'admin'
+
   const [regattas, setRegattas] = useState<Regatta[]>([])
   const [filteredRegattas, setFilteredRegattas] = useState<Regatta[]>([])
   const [clubs, setClubs] = useState<Club[]>([])
@@ -95,17 +112,7 @@ export function RegattasPage() {
   const [entries, setEntries] = useState<RegistrationEntry[]>([])
   const [entriesLoading, setEntriesLoading] = useState(false)
 
-  const [formData, setFormData] = useState({
-    name: '',
-    code: '',
-    organizer_id: '',
-    start_date: '',
-    end_date: '',
-    latitude: '',
-    longitude: '',
-    scoring_class: 'ORC',
-    status: 'planning',
-  })
+  const [formData, setFormData] = useState({ ...INITIAL_FORM_DATA })
 
   useEffect(() => {
     fetchRegattas()
@@ -178,27 +185,47 @@ export function RegattasPage() {
     }
   }
 
+  const handleOpenCreate = () => {
+    setFormData({ ...INITIAL_FORM_DATA })
+    setShowCreateModal(true)
+  }
+
+  const handleCloseCreate = () => {
+    setShowCreateModal(false)
+    setFormData({ ...INITIAL_FORM_DATA })
+  }
+
+  const handleCloseEdit = () => {
+    setEditingRegatta(null)
+    setFormData({ ...INITIAL_FORM_DATA })
+  }
+
   const handleCreate = async () => {
     try {
       const token = localStorage.getItem('access_token') || localStorage.getItem('token')
       const payload: any = { ...formData }
-      if (formData.latitude) payload.latitude = parseFloat(formData.latitude)
-      if (formData.longitude) payload.longitude = parseFloat(formData.longitude)
+
+      const parsedLat = formData.latitude ? parseFloat(formData.latitude) : null
+      const parsedLon = formData.longitude ? parseFloat(formData.longitude) : null
+
+      if (parsedLat !== null && !isNaN(parsedLat)) payload.latitude = parsedLat
+      if (parsedLon !== null && !isNaN(parsedLon)) payload.longitude = parsedLon
 
       const response = await axios.post(`${API_BASE_URL}/regattas`, payload, {
         headers: { Authorization: `Bearer ${token}` },
       })
 
       const newRegatta = response.data.regatta || response.data
-      setShowCreateModal(false)
-      setFormData({
-        name: '', code: '', organizer_id: '', start_date: '', end_date: '',
-        latitude: '', longitude: '', scoring_class: 'ORC', status: 'planning',
-      })
+      handleCloseCreate()
       await fetchRegattas()
 
       if (newRegatta?.id) {
-        openCourseMap(newRegatta)
+        const regattaForMap: Regatta = {
+          ...newRegatta,
+          latitude: parsedLat !== null && !isNaN(parsedLat) ? parsedLat : (newRegatta.latitude ?? null),
+          longitude: parsedLon !== null && !isNaN(parsedLon) ? parsedLon : (newRegatta.longitude ?? null),
+        }
+        openCourseMap(regattaForMap)
       }
     } catch (error: any) {
       alert(error.response?.data?.detail || 'Failed to create regatta')
@@ -217,7 +244,7 @@ export function RegattasPage() {
         headers: { Authorization: `Bearer ${token}` },
       })
 
-      setEditingRegatta(null)
+      handleCloseEdit()
       fetchRegattas()
     } catch (error: any) {
       alert(error.response?.data?.detail || 'Failed to update regatta')
@@ -300,38 +327,52 @@ export function RegattasPage() {
             <div className="flex justify-between items-center mb-4">
               <div>
                 <h1 className="text-2xl font-bold text-white flex items-center gap-3">
-                  {t('regattasPage.placeRaceCourseMarks')}
+                  {isAdmin
+                    ? t('regattasPage.placeRaceCourseMarks')
+                    : `${t('regattasPage.courseMap', 'Mappa Percorso')}`}
                 </h1>
                 <p className="text-blue-200 mt-1">{t('regattasPage.regatta')}: {activeMapRegatta.name}</p>
               </div>
+
+              {/* PULSANTE UNIFORMATO AL TEMA: BIANCO TRASLUCIDO */}
               <button
+                type="button"
                 onClick={closeCourseMap}
-                className="px-4 py-2 bg-white/10 border border-white/20 rounded-lg text-sm hover:bg-white/15 text-white transition-colors"
+                className="px-4 py-2 bg-white/10 border border-white/20 rounded-lg text-sm text-white hover:bg-white/15 transition-colors flex items-center gap-1.5 shadow-sm"
               >
-                {t('regattasPage.backToRegattas')}
+                ← {t('regattasPage.backToRegattas', 'Torna alle Regate')}
               </button>
             </div>
 
-            {/* Leaflet Map */}
-            <div className="h-[calc(100vh-340px)] min-h-[550px] rounded-xl overflow-hidden shadow-lg border border-white/10">
+            {/* Leaflet Map: readOnly è true per i velisti (sailor) */}
+            <div className="h-[calc(100vh-340px)] min-h-[550px] rounded-xl overflow-hidden shadow-lg border border-white/20">
               <BuoyMapManager
                 regattaId={activeMapRegatta.id}
-                centerLat={activeMapRegatta.latitude ?? DEFAULT_CENTER_LAT}
-                centerLon={activeMapRegatta.longitude ?? DEFAULT_CENTER_LON}
+                centerLat={
+                  activeMapRegatta.latitude !== null && !isNaN(Number(activeMapRegatta.latitude))
+                    ? Number(activeMapRegatta.latitude)
+                    : DEFAULT_CENTER_LAT
+                }
+                centerLon={
+                  activeMapRegatta.longitude !== null && !isNaN(Number(activeMapRegatta.longitude))
+                    ? Number(activeMapRegatta.longitude)
+                    : DEFAULT_CENTER_LON
+                }
                 zoom={14}
                 initialBuoys={buoys}
+                readOnly={!isAdmin}
                 onSave={(b) => setBuoys(b)}
               />
             </div>
 
-            {/* Centered Large Confirm Button */}
+            {/* PULSANTE CENTRALE UNIFORMATO AL TEMA: CIANO PRIMARIO DEL SITO */}
             <div className="mt-8 mb-6 flex justify-center">
               <button
                 type="button"
                 onClick={closeCourseMap}
-                className="px-8 py-3.5 bg-white/10 border border-white/20 text-blue-100 hover:bg-white/20 rounded-xl text-base font-semibold transition-all shadow-lg flex items-center gap-2 backdrop-blur-sm"
+                className="px-8 py-3 bg-cyan-500 hover:bg-cyan-600 text-white rounded-xl text-base font-semibold transition-all shadow-lg hover:shadow-cyan-500/25 flex items-center gap-2 cursor-pointer"
               >
-                {t('regattasPage.donePlacingBuoys')}
+                {isAdmin ? t('regattasPage.donePlacingBuoys', 'Termina Posizionamento Boe') : t('common.close', 'Chiudi Mappa')}
               </button>
             </div>
           </div>
@@ -357,6 +398,7 @@ export function RegattasPage() {
               <div className="flex flex-wrap gap-4 items-center">
                 <input
                   type="text"
+                  autoComplete="off"
                   placeholder={t('regattasPage.searchRegattas')}
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
@@ -387,12 +429,15 @@ export function RegattasPage() {
                   ))}
                 </select>
 
-                <button
-                  onClick={() => setShowCreateModal(true)}
-                  className="ml-auto px-4 py-1.5 bg-cyan-500 hover:bg-cyan-600 text-white rounded-lg text-sm font-medium transition-colors"
-                >
-                  {t('regattasPage.newRegatta')}
-                </button>
+                {/* VISIBILE SOLO SE ADMIN */}
+                {isAdmin && (
+                  <button
+                    onClick={handleOpenCreate}
+                    className="ml-auto px-4 py-1.5 bg-cyan-500 hover:bg-cyan-600 text-white rounded-lg text-sm font-medium transition-colors"
+                  >
+                    {t('regattasPage.newRegatta')}
+                  </button>
+                )}
               </div>
             </div>
 
@@ -452,19 +497,24 @@ export function RegattasPage() {
                           {t('regattasPage.courseMap')}
                         </button>
 
-                        <button
-                          onClick={() => openEdit(regatta)}
-                          className="px-3 py-1.5 bg-white/10 border border-white/20 text-blue-100 hover:bg-white/20 rounded-lg text-xs transition-colors"
-                        >
-                          {t('common.edit')}
-                        </button>
+                        {/* AZIONI RISERVATE ESCLUSIVAMENTE AD ADMIN */}
+                        {isAdmin && (
+                          <>
+                            <button
+                              onClick={() => openEdit(regatta)}
+                              className="px-3 py-1.5 bg-slate-700 border border-slate-600 text-white hover:bg-slate-600 rounded-lg text-xs transition-colors"
+                            >
+                              {t('common.edit')}
+                            </button>
 
-                        <button
-                          onClick={() => handleDelete(regatta.id)}
-                          className="px-3 py-1.5 bg-red-500/20 border border-red-400/30 text-red-300 hover:bg-red-500/30 rounded-lg text-xs transition-colors"
-                        >
-                          {t('common.delete')}
-                        </button>
+                            <button
+                              onClick={() => handleDelete(regatta.id)}
+                              className="px-3 py-1.5 bg-red-500/20 border border-red-400/30 text-red-300 hover:bg-red-500/30 rounded-lg text-xs transition-colors"
+                            >
+                              {t('common.delete')}
+                            </button>
+                          </>
+                        )}
                       </div>
                     </div>
                   </div>
@@ -475,32 +525,36 @@ export function RegattasPage() {
         )}
 
         {/* ========================================================================= */}
-        {/* MODAL: EDIT REGATTA                                                       */}
+        {/* MODAL: EDIT REGATTA (SOLO SE ADMIN)                                       */}
         {/* ========================================================================= */}
-        {editingRegatta && (
-          <div className="fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center z-50 p-4">
-            <div className="bg-slate-900/90 backdrop-blur-md rounded-2xl shadow-2xl border border-white/20 w-full max-w-lg p-6">
-              <h2 className="text-xl font-bold text-white mb-4">{t('regattasPage.editingRegatta')}</h2>
+        {isAdmin && editingRegatta && (
+          <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
+            <div className="bg-slate-800 rounded-xl shadow-xl border border-slate-700 w-full max-w-lg p-6 overflow-y-auto" style={{ maxHeight: '90vh' }}>
+              <h2 className="text-xl font-bold text-white mb-4">
+                {t('regattasPage.editingRegatta', 'Modifica Regata')}
+              </h2>
 
-              <div className="space-y-3">
+              <form autoComplete="off" onSubmit={(e) => { e.preventDefault(); handleUpdate(); }} className="space-y-3">
                 <input
                   type="text"
+                  autoComplete="off"
                   placeholder={t('common.name')}
                   value={formData.name}
                   onChange={(e) => setFormData({ ...formData, name: e.target.value })}
-                  className="w-full px-3 py-2 border border-white/20 bg-white/10 rounded-lg text-sm focus:ring-2 focus:ring-cyan-400 text-blue-100 placeholder-blue-300 outline-none"
+                  className="w-full px-3 py-2 bg-slate-700 border border-slate-600 rounded-lg text-white text-sm focus:ring-2 focus:ring-cyan-400 outline-none"
                 />
                 <input
                   type="text"
+                  autoComplete="off"
                   placeholder={t('regattasPage.code')}
                   value={formData.code}
                   onChange={(e) => setFormData({ ...formData, code: e.target.value })}
-                  className="w-full px-3 py-2 border border-white/20 bg-white/10 rounded-lg text-sm focus:ring-2 focus:ring-cyan-400 text-blue-100 placeholder-blue-300 outline-none"
+                  className="w-full px-3 py-2 bg-slate-700 border border-slate-600 rounded-lg text-white text-sm focus:ring-2 focus:ring-cyan-400 outline-none"
                 />
                 <select
                   value={formData.organizer_id}
                   onChange={(e) => setFormData({ ...formData, organizer_id: e.target.value })}
-                  className="w-full px-3 py-2 border border-white/20 bg-white/10 rounded-lg text-sm focus:ring-2 focus:ring-cyan-400 text-blue-100 outline-none cursor-pointer [&>option]:bg-slate-800 [&>option]:text-white"
+                  className="w-full px-3 py-2 bg-slate-700 border border-slate-600 rounded-lg text-white text-sm focus:ring-2 focus:ring-cyan-400 outline-none cursor-pointer [&>option]:bg-slate-800 [&>option]:text-white"
                 >
                   <option value="">{t('regattasPage.selectClubOrganizer')}</option>
                   {clubs.map((club) => (
@@ -511,34 +565,36 @@ export function RegattasPage() {
                   type="date"
                   value={formData.start_date}
                   onChange={(e) => setFormData({ ...formData, start_date: e.target.value })}
-                  className="w-full px-3 py-2 border border-white/20 bg-white/10 rounded-lg text-sm focus:ring-2 focus:ring-cyan-400 text-blue-100 outline-none"
+                  className="w-full px-3 py-2 bg-slate-700 border border-slate-600 rounded-lg text-white text-sm focus:ring-2 focus:ring-cyan-400 outline-none [color-scheme:dark]"
                 />
                 <input
                   type="date"
                   value={formData.end_date}
                   onChange={(e) => setFormData({ ...formData, end_date: e.target.value })}
-                  className="w-full px-3 py-2 border border-white/20 bg-white/10 rounded-lg text-sm focus:ring-2 focus:ring-cyan-400 text-blue-100 outline-none"
+                  className="w-full px-3 py-2 bg-slate-700 border border-slate-600 rounded-lg text-white text-sm focus:ring-2 focus:ring-cyan-400 outline-none [color-scheme:dark]"
                 />
                 <div className="grid grid-cols-2 gap-3">
                   <input
                     type="text"
+                    autoComplete="off"
                     placeholder="Latitude"
                     value={formData.latitude}
                     onChange={(e) => setFormData({ ...formData, latitude: e.target.value })}
-                    className="w-full px-3 py-2 border border-white/20 bg-white/10 rounded-lg text-sm focus:ring-2 focus:ring-cyan-400 text-blue-100 placeholder-blue-300 outline-none"
+                    className="w-full px-3 py-2 bg-slate-700 border border-slate-600 rounded-lg text-white text-sm focus:ring-2 focus:ring-cyan-400 outline-none"
                   />
                   <input
                     type="text"
+                    autoComplete="off"
                     placeholder="Longitude"
                     value={formData.longitude}
                     onChange={(e) => setFormData({ ...formData, longitude: e.target.value })}
-                    className="w-full px-3 py-2 border border-white/20 bg-white/10 rounded-lg text-sm focus:ring-2 focus:ring-cyan-400 text-blue-100 placeholder-blue-300 outline-none"
+                    className="w-full px-3 py-2 bg-slate-700 border border-slate-600 rounded-lg text-white text-sm focus:ring-2 focus:ring-cyan-400 outline-none"
                   />
                 </div>
                 <select
                   value={formData.scoring_class}
                   onChange={(e) => setFormData({ ...formData, scoring_class: e.target.value })}
-                  className="w-full px-3 py-2 border border-white/20 bg-white/10 rounded-lg text-sm focus:ring-2 focus:ring-cyan-400 text-blue-100 outline-none cursor-pointer [&>option]:bg-slate-800 [&>option]:text-white"
+                  className="w-full px-3 py-2 bg-slate-700 border border-slate-600 rounded-lg text-white text-sm focus:ring-2 focus:ring-cyan-400 outline-none cursor-pointer [&>option]:bg-slate-800 [&>option]:text-white"
                 >
                   <option value="Mista">Mista / Multi-classe (Scelta all'iscrizione)</option>
                   <option value="ORC">ORC (Club / International)</option>
@@ -552,7 +608,7 @@ export function RegattasPage() {
                 <select
                   value={formData.status}
                   onChange={(e) => setFormData({ ...formData, status: e.target.value })}
-                  className="w-full px-3 py-2 border border-white/20 bg-white/10 rounded-lg text-sm focus:ring-2 focus:ring-cyan-400 text-blue-100 outline-none cursor-pointer [&>option]:bg-slate-800 [&>option]:text-white"
+                  className="w-full px-3 py-2 bg-slate-700 border border-slate-600 rounded-lg text-white text-sm focus:ring-2 focus:ring-cyan-400 outline-none cursor-pointer [&>option]:bg-slate-800 [&>option]:text-white"
                 >
                   <option value="planning">Planning</option>
                   <option value="open">Open</option>
@@ -560,55 +616,56 @@ export function RegattasPage() {
                   <option value="active">Active</option>
                   <option value="completed">Completed</option>
                 </select>
-              </div>
 
-              <div className="flex gap-3 mt-6">
-                <button
-                  type="button"
-                  onClick={() => setEditingRegatta(null)}
-                  className="flex-1 px-4 py-2 bg-white/10 border border-white/20 text-blue-100 hover:bg-white/20 rounded-lg text-sm transition-colors"
-                >
-                  {t('common.cancel')}
-                </button>
-                <button
-                  type="button"
-                  onClick={handleUpdate}
-                  className="flex-1 px-4 py-2 bg-cyan-500 hover:bg-cyan-600 text-white rounded-lg text-sm font-medium transition-colors"
-                >
-                  {t('common.save')} {t('regattasPage.changes')}
-                </button>
-              </div>
+                <div className="flex gap-3 mt-6">
+                  <button
+                    type="button"
+                    onClick={handleCloseEdit}
+                    className="flex-1 px-4 py-2 bg-slate-700 text-white rounded-lg hover:bg-slate-600 transition-colors text-sm"
+                  >
+                    {t('common.cancel')}
+                  </button>
+                  <button
+                    type="submit"
+                    className="flex-1 px-4 py-2 bg-cyan-500 hover:bg-cyan-600 text-white rounded-lg text-sm font-medium transition-colors"
+                  >
+                    {t('common.save')} {t('regattasPage.changes')}
+                  </button>
+                </div>
+              </form>
             </div>
           </div>
         )}
 
         {/* ========================================================================= */}
-        {/* MODAL: CREATE REGATTA                                                     */}
+        {/* MODAL: CREATE REGATTA (SOLO SE ADMIN)                                     */}
         {/* ========================================================================= */}
-        {showCreateModal && (
-          <div className="fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center z-50 p-4">
-            <div className="bg-slate-900/90 backdrop-blur-md rounded-2xl shadow-2xl border border-white/20 w-full max-w-lg p-6">
+        {isAdmin && showCreateModal && (
+          <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
+            <div className="bg-slate-800 rounded-xl shadow-xl border border-slate-700 w-full max-w-lg p-6 overflow-y-auto" style={{ maxHeight: '90vh' }}>
               <h2 className="text-xl font-bold text-white mb-4">{t('regattasPage.createNewRegatta')}</h2>
 
-              <div className="space-y-3">
+              <form autoComplete="off" onSubmit={(e) => { e.preventDefault(); handleCreate(); }} className="space-y-3">
                 <input
                   type="text"
+                  autoComplete="off"
                   placeholder={t('common.name')}
                   value={formData.name}
                   onChange={(e) => setFormData({ ...formData, name: e.target.value })}
-                  className="w-full px-3 py-2 border border-white/20 bg-white/10 rounded-lg text-sm focus:ring-2 focus:ring-cyan-400 text-blue-100 placeholder-blue-300 outline-none"
+                  className="w-full px-3 py-2 bg-slate-700 border border-slate-600 rounded-lg text-white text-sm focus:ring-2 focus:ring-cyan-400 outline-none"
                 />
                 <input
                   type="text"
+                  autoComplete="off"
                   placeholder={t('regattasPage.code')}
                   value={formData.code}
                   onChange={(e) => setFormData({ ...formData, code: e.target.value })}
-                  className="w-full px-3 py-2 border border-white/20 bg-white/10 rounded-lg text-sm focus:ring-2 focus:ring-cyan-400 text-blue-100 placeholder-blue-300 outline-none"
+                  className="w-full px-3 py-2 bg-slate-700 border border-slate-600 rounded-lg text-white text-sm focus:ring-2 focus:ring-cyan-400 outline-none"
                 />
                 <select
                   value={formData.organizer_id}
                   onChange={(e) => setFormData({ ...formData, organizer_id: e.target.value })}
-                  className="w-full px-3 py-2 border border-white/20 bg-white/10 rounded-lg text-sm focus:ring-2 focus:ring-cyan-400 text-blue-100 outline-none cursor-pointer [&>option]:bg-slate-800 [&>option]:text-white"
+                  className="w-full px-3 py-2 bg-slate-700 border border-slate-600 rounded-lg text-white text-sm focus:ring-2 focus:ring-cyan-400 outline-none cursor-pointer [&>option]:bg-slate-800 [&>option]:text-white"
                 >
                   <option value="">{t('regattasPage.selectClubOrganizer')}</option>
                   {clubs.map((club) => (
@@ -619,34 +676,36 @@ export function RegattasPage() {
                   type="date"
                   value={formData.start_date}
                   onChange={(e) => setFormData({ ...formData, start_date: e.target.value })}
-                  className="w-full px-3 py-2 border border-white/20 bg-white/10 rounded-lg text-sm focus:ring-2 focus:ring-cyan-400 text-blue-100 outline-none"
+                  className="w-full px-3 py-2 bg-slate-700 border border-slate-600 rounded-lg text-white text-sm focus:ring-2 focus:ring-cyan-400 outline-none [color-scheme:dark]"
                 />
                 <input
                   type="date"
                   value={formData.end_date}
                   onChange={(e) => setFormData({ ...formData, end_date: e.target.value })}
-                  className="w-full px-3 py-2 border border-white/20 bg-white/10 rounded-lg text-sm focus:ring-2 focus:ring-cyan-400 text-blue-100 outline-none"
+                  className="w-full px-3 py-2 bg-slate-700 border border-slate-600 rounded-lg text-white text-sm focus:ring-2 focus:ring-cyan-400 outline-none [color-scheme:dark]"
                 />
                 <div className="grid grid-cols-2 gap-3">
                   <input
                     type="text"
+                    autoComplete="off"
                     placeholder="Latitude"
                     value={formData.latitude}
                     onChange={(e) => setFormData({ ...formData, latitude: e.target.value })}
-                    className="w-full px-3 py-2 border border-white/20 bg-white/10 rounded-lg text-sm focus:ring-2 focus:ring-cyan-400 text-blue-100 placeholder-blue-300 outline-none"
+                    className="w-full px-3 py-2 bg-slate-700 border border-slate-600 rounded-lg text-white text-sm focus:ring-2 focus:ring-cyan-400 outline-none"
                   />
                   <input
                     type="text"
+                    autoComplete="off"
                     placeholder="Longitude"
                     value={formData.longitude}
                     onChange={(e) => setFormData({ ...formData, longitude: e.target.value })}
-                    className="w-full px-3 py-2 border border-white/20 bg-white/10 rounded-lg text-sm focus:ring-2 focus:ring-cyan-400 text-blue-100 placeholder-blue-300 outline-none"
+                    className="w-full px-3 py-2 bg-slate-700 border border-slate-600 rounded-lg text-white text-sm focus:ring-2 focus:ring-cyan-400 outline-none"
                   />
                 </div>
                 <select
                   value={formData.scoring_class}
                   onChange={(e) => setFormData({ ...formData, scoring_class: e.target.value })}
-                  className="w-full px-3 py-2 border border-white/20 bg-white/10 rounded-lg text-sm focus:ring-2 focus:ring-cyan-400 text-blue-100 outline-none cursor-pointer [&>option]:bg-slate-800 [&>option]:text-white"
+                  className="w-full px-3 py-2 bg-slate-700 border border-slate-600 rounded-lg text-white text-sm focus:ring-2 focus:ring-cyan-400 outline-none cursor-pointer [&>option]:bg-slate-800 [&>option]:text-white"
                 >
                   <option value="Mista">Mista / Multi-classe (Scelta all'iscrizione)</option>
                   <option value="ORC">ORC (Club / International)</option>
@@ -660,30 +719,29 @@ export function RegattasPage() {
                 <select
                   value={formData.status}
                   onChange={(e) => setFormData({ ...formData, status: e.target.value })}
-                  className="w-full px-3 py-2 border border-white/20 bg-white/10 rounded-lg text-sm focus:ring-2 focus:ring-cyan-400 text-blue-100 outline-none cursor-pointer [&>option]:bg-slate-800 [&>option]:text-white"
+                  className="w-full px-3 py-2 bg-slate-700 border border-slate-600 rounded-lg text-white text-sm focus:ring-2 focus:ring-cyan-400 outline-none cursor-pointer [&>option]:bg-slate-800 [&>option]:text-white"
                 >
                   <option value="planning">Planning</option>
                   <option value="open">Open</option>
                   <option value="closed">Closed</option>
                 </select>
-              </div>
 
-              <div className="flex gap-3 mt-6">
-                <button
-                  type="button"
-                  onClick={() => setShowCreateModal(false)}
-                  className="flex-1 px-4 py-2 bg-white/10 border border-white/20 text-blue-100 hover:bg-white/20 rounded-lg text-sm transition-colors"
-                >
-                  {t('common.cancel')}
-                </button>
-                <button
-                  type="button"
-                  onClick={handleCreate}
-                  className="flex-1 px-4 py-2 bg-cyan-500 hover:bg-cyan-600 text-white rounded-lg text-sm font-medium transition-colors"
-                >
-                  {t('regattasPage.createAndPlaceMarks')}
-                </button>
-              </div>
+                <div className="flex gap-3 mt-6">
+                  <button
+                    type="button"
+                    onClick={handleCloseCreate}
+                    className="flex-1 px-4 py-2 bg-slate-700 text-white rounded-lg hover:bg-slate-600 transition-colors text-sm"
+                  >
+                    {t('common.cancel')}
+                  </button>
+                  <button
+                    type="submit"
+                    className="flex-1 px-4 py-2 bg-cyan-500 hover:bg-cyan-600 text-white rounded-lg text-sm font-medium transition-colors"
+                  >
+                    {t('regattasPage.createAndPlaceMarks')}
+                  </button>
+                </div>
+              </form>
             </div>
           </div>
         )}
@@ -692,19 +750,19 @@ export function RegattasPage() {
         {/* MODAL: REGISTERED BOATS & CREWS VIEW                                      */}
         {/* ========================================================================= */}
         {selectedRegattaForEntries && (
-          <div className="fixed inset-0 bg-blue-950/40 backdrop-blur-md flex items-center justify-center z-50 p-4">
-            <div className="bg-white/10 backdrop-blur-xl rounded-2xl shadow-2xl border border-white/20 w-full max-w-3xl overflow-hidden flex flex-col max-h-[85vh]">
+          <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
+            <div className="bg-slate-800 rounded-xl shadow-xl border border-slate-700 w-full max-w-3xl overflow-hidden flex flex-col max-h-[85vh]">
               {/* Modal Header */}
-              <div className="p-5 border-b border-white/15 flex justify-between items-center bg-white/5">
+              <div className="p-5 border-b border-slate-700 flex justify-between items-center bg-slate-800">
                 <div>
                   <h2 className="text-xl font-bold text-white flex items-center gap-2">
                     ⛵ {t('regattasPage.registeredBoatsAndCrews')}
                   </h2>
-                  <p className="text-xs text-blue-200 mt-0.5">{selectedRegattaForEntries.name}</p>
+                  <p className="text-xs text-slate-400 mt-0.5">{selectedRegattaForEntries.name}</p>
                 </div>
                 <button
                   onClick={() => setSelectedRegattaForEntries(null)}
-                  className="px-3 py-1.5 bg-white/10 border border-white/20 text-blue-100 hover:bg-white/20 rounded-lg text-xs font-medium transition-colors"
+                  className="px-3 py-1.5 bg-slate-700 text-white hover:bg-slate-600 rounded-lg text-xs font-medium transition-colors"
                 >
                   ✕ {t('common.close', 'Chiudi')}
                 </button>
@@ -715,30 +773,30 @@ export function RegattasPage() {
                 {entriesLoading ? (
                   <div className="text-center py-12">
                     <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-cyan-400 mx-auto"></div>
-                    <p className="text-sm text-blue-200 mt-3">{t('regattasPage.loadingEntries')}</p>
+                    <p className="text-sm text-slate-400 mt-3">{t('regattasPage.loadingEntries')}</p>
                   </div>
                 ) : entries.length === 0 ? (
-                  <div className="bg-white/5 backdrop-blur-sm rounded-xl border border-white/15 p-12 text-center text-blue-200">
+                  <div className="bg-slate-900/60 rounded-xl border border-slate-700 p-12 text-center text-slate-400">
                     <span className="text-4xl block mb-3">⚓</span>
                     <p className="text-base font-semibold text-white">{t('regattasPage.noEntriesFound')}</p>
-                    <p className="text-xs text-blue-300 mt-1">{t('regattasPage.noBoatsRegistered')}</p>
+                    <p className="text-xs text-slate-500 mt-1">{t('regattasPage.noBoatsRegistered')}</p>
                   </div>
                 ) : (
                   <div className="space-y-4">
                     {entries.map((entry) => (
                       <div
                         key={entry.id}
-                        className="p-5 bg-white/10 backdrop-blur-sm rounded-xl border border-white/20 shadow-sm"
+                        className="p-5 bg-slate-900/60 rounded-xl border border-slate-700 shadow-sm"
                       >
                         <div className="flex justify-between items-start">
                           <div>
                             <div className="flex items-center gap-2">
                               <span className="text-base font-bold text-cyan-300">{entry.sail_number}</span>
-                              <span className="text-xs px-2 py-0.5 bg-white/10 border border-white/20 text-blue-100 rounded">
+                              <span className="text-xs px-2 py-0.5 bg-slate-800 border border-slate-700 text-slate-300 rounded">
                                 {entry.boat_class}
                               </span>
                             </div>
-                            <p className="text-xs text-blue-200 mt-1.5">
+                            <p className="text-xs text-slate-400 mt-1.5">
                               {t('regattasPage.skipperOwner')}: <b className="text-white font-medium">{entry.skipper_name}</b>
                             </p>
                           </div>
@@ -748,22 +806,22 @@ export function RegattasPage() {
                         </div>
 
                         {/* Crew Members List */}
-                        <div className="mt-4 pt-3 border-t border-white/10">
-                          <h4 className="text-xs font-semibold text-blue-300 uppercase tracking-wider mb-2.5">
+                        <div className="mt-4 pt-3 border-t border-slate-700">
+                          <h4 className="text-xs font-semibold text-slate-300 uppercase tracking-wider mb-2.5">
                             {t('regattasPage.crewMembers')}: ({entry.crew_members.length})
                           </h4>
                           {entry.crew_members.length === 0 ? (
-                            <p className="text-xs text-blue-200/60 italic">{t('regattasPage.noCrewListRegistered')}</p>
+                            <p className="text-xs text-slate-500 italic">{t('regattasPage.noCrewListRegistered')}</p>
                           ) : (
                             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                               {entry.crew_members.map((c) => (
                                 <div
                                   key={c.id}
-                                  className="p-2.5 rounded-lg bg-white/5 border border-white/10 flex justify-between items-center text-xs"
+                                  className="p-2.5 rounded-lg bg-slate-800 border border-slate-700 flex justify-between items-center text-xs"
                                 >
                                   <div>
                                     <p className="font-semibold text-white">{c.name}</p>
-                                    <p className="text-[11px] text-blue-200/70">{c.email}</p>
+                                    <p className="text-[11px] text-slate-400">{c.email}</p>
                                   </div>
                                   <span className="px-2 py-0.5 bg-cyan-950 text-cyan-300 border border-cyan-500/30 rounded text-[10px] uppercase font-bold tracking-wider">
                                     {c.role}

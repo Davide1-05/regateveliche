@@ -173,7 +173,6 @@ def register(user_data: UserCreate, db: Session = Depends(get_db)):
     db.commit()
     db.refresh(new_user)
 
-    # Genera ed emette subito il token JWT per reindirizzare l'utente direttamente alla Dashboard
     token = create_access_token(data={
         "sub": str(new_user.id),
         "email": new_user.email,
@@ -185,7 +184,8 @@ def register(user_data: UserCreate, db: Session = Depends(get_db)):
         "id": new_user.id,
         "email": new_user.email,
         "access_token": token,
-        "token_type": "bearer"
+        "token_type": "bearer",
+        "role": new_user.role
     }
 
 @app.post("/auth/login")
@@ -200,14 +200,17 @@ def login(user_data: UserCreate, db: Session = Depends(get_db)):
         "role": user.role,
         "is_verified": user.is_verified
     })
-    return {"access_token": token, "token_type": "bearer"}
+    return {
+        "access_token": token,
+        "token_type": "bearer",
+        "role": user.role
+    }
 
 # --- ENDPOINT FORGOT / RESET PASSWORD ---
 
 @app.post("/auth/forgot-password")
 @app.post("/api/v1/auth/forgot-password")
 def forgot_password(req: ForgotPasswordRequest, db: Session = Depends(get_db)):
-    """Richiede link di reset password. Stampa il link in console per ambiente locale."""
     target_email = req.email.strip().lower()
     user = db.exec(select(User).where(User.email == target_email)).first()
     
@@ -227,7 +230,6 @@ def forgot_password(req: ForgotPasswordRequest, db: Session = Depends(get_db)):
 @app.post("/auth/reset-password")
 @app.post("/api/v1/auth/reset-password")
 def reset_password(req: ResetPasswordRequest, db: Session = Depends(get_db)):
-    """Valida il token e aggiorna la password su database PostgreSQL con hash Argon2."""
     email = verify_password_reset_token(req.token)
     if not email:
         raise HTTPException(
@@ -463,7 +465,7 @@ def create_regatta(data: dict, current_user: User = Depends(get_current_user), d
             select(Club).where(
                 (Club.federation_code == organizer_input) | (Club.name == organizer_input)
             )
-        ).first()
+        )
 
     if not club:
         raise HTTPException(

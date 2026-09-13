@@ -351,6 +351,17 @@
     "phrf": "PHRF",
     "classic": "Voiliers Classiques (CIM)"
   },
+  "crewRoles": {
+    "skipper": "Skipper",
+    "skipperResponsible": "Skipper (Chef de bord)",
+    "helm": "Barreur",
+    "tactician": "Tacticien",
+    "trimmer": "Régleur / Trimmer",
+    "bowman": "Numéro 1 (Équipier d'avant)",
+    "crew": "Équipage",
+    "crewMember": "Équipier",
+    "unlimited": "Illimité"
+  },
   "resetPasswordPage": {
     "title": "Réinitialiser le Mot de Passe",
     "subtitle": "Entrez un nouveau mot de passe pour votre compte nautique",
@@ -389,7 +400,7 @@
     "syncedDatabase": "Base de Données Synchronisée",
     "modify": "Modifier",
     "menuCustomization": "Personnalisation du Menu",
-    "menuTheme": "Thème du Menu ({theme})",
+    "menuTheme": "Thème du Menu ({{theme}})",
     "dark": "Sombre",
     "light": "Clair",
     "logout": "Déconnexion",

@@ -355,6 +355,17 @@
     "phrf": "PHRF",
     "classic": "Classic Yachts (CIM)"
   },
+  "crewRoles": {
+    "skipper": "Skipper",
+    "skipperResponsible": "Skipper (Person in Charge)",
+    "helm": "Helm",
+    "tactician": "Tactician",
+    "trimmer": "Trimmer",
+    "bowman": "Bowman",
+    "crew": "Crew",
+    "crewMember": "Crew Member",
+    "unlimited": "Unlimited"
+  },
   "resetPasswordPage": {
     "title": "Reset Password",
     "subtitle": "Enter a new password for your sailing account",
@@ -393,7 +404,7 @@
     "syncedDatabase": "Synced Database",
     "modify": "Modify",
     "menuCustomization": "Menu Customization",
-    "menuTheme": "Menu Theme ({theme})",
+    "menuTheme": "Menu Theme ({{theme}})",
     "dark": "Dark",
     "light": "Light",
     "logout": "Logout",

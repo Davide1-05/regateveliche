@@ -27,8 +27,24 @@ interface ClubMember {
 
 const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:8000'
 
+const emptyForm = {
+  name: '',
+  federation_code: '',
+  email: '',
+  phone: '',
+  address: '',
+  city: '',
+  postal_code: '',
+  certification_level: 'bronze',
+}
+
 export function ClubsPage() {
   const { t } = useTranslation()
+
+  // Controllo RBAC: verifica privilegi di amministratore
+  const userRole = localStorage.getItem('user_role') || 'sailor'
+  const isAdmin = userRole.toLowerCase() === 'admin'
+
   const [clubs, setClubs] = useState<Club[]>([])
   const [filteredClubs, setFilteredClubs] = useState<Club[]>([])
   const [loading, setLoading] = useState(true)
@@ -39,16 +55,8 @@ export function ClubsPage() {
   const [selectedClubId, setSelectedClubId] = useState<string | null>(null)
   const [clubMembers, setClubMembers] = useState<ClubMember[]>([])
   const [loadingMembers, setLoadingMembers] = useState(false)
-  const [formData, setFormData] = useState({
-    name: '',
-    federation_code: '',
-    email: '',
-    phone: '',
-    address: '',
-    city: '',
-    postal_code: '',
-    certification_level: 'bronze',
-  })
+  
+  const [formData, setFormData] = useState({ ...emptyForm })
 
   useEffect(() => {
     fetchClubs()
@@ -96,16 +104,28 @@ export function ClubsPage() {
     }
   }
 
+  const handleOpenCreate = () => {
+    setFormData({ ...emptyForm })
+    setShowCreateModal(true)
+  }
+
+  const handleCloseCreate = () => {
+    setShowCreateModal(false)
+    setFormData({ ...emptyForm })
+  }
+
+  const handleCloseEdit = () => {
+    setEditingClub(null)
+    setFormData({ ...emptyForm })
+  }
+
   const handleCreate = async () => {
     try {
-      const token = localStorage.getItem('access_token')
+      const token = localStorage.getItem('access_token') || localStorage.getItem('token')
       await axios.post(`${API_BASE_URL}/clubs`, formData, {
         headers: { Authorization: `Bearer ${token}` },
       })
-      setShowCreateModal(false)
-      setFormData({
-        name: '', federation_code: '', email: '', phone: '', address: '', city: '', postal_code: '', certification_level: 'bronze',
-      })
+      handleCloseCreate()
       fetchClubs()
     } catch (error: any) {
       console.error('Failed to create club:', error)
@@ -116,11 +136,11 @@ export function ClubsPage() {
   const handleUpdate = async () => {
     if (!editingClub) return
     try {
-      const token = localStorage.getItem('access_token')
+      const token = localStorage.getItem('access_token') || localStorage.getItem('token')
       await axios.put(`${API_BASE_URL}/clubs/${editingClub.id}`, formData, {
         headers: { Authorization: `Bearer ${token}` },
       })
-      setEditingClub(null)
+      handleCloseEdit()
       fetchClubs()
     } catch (error: any) {
       console.error('Failed to update club:', error)
@@ -131,7 +151,7 @@ export function ClubsPage() {
   const handleDelete = async (id: string) => {
     if (!confirm(t('clubsPage.deleteConfirm'))) return
     try {
-      const token = localStorage.getItem('access_token')
+      const token = localStorage.getItem('access_token') || localStorage.getItem('token')
       await axios.delete(`${API_BASE_URL}/clubs/${id}`, {
         headers: { Authorization: `Bearer ${token}` },
       })
@@ -145,14 +165,14 @@ export function ClubsPage() {
   const openEdit = (club: Club) => {
     setEditingClub(club)
     setFormData({
-      name: club.name,
+      name: club.name || '',
       federation_code: club.federation_code || '',
-      email: club.email,
+      email: club.email || '',
       phone: club.phone || '',
       address: club.address || '',
       city: club.city || '',
       postal_code: club.postal_code || '',
-      certification_level: club.certification_level,
+      certification_level: club.certification_level || 'bronze',
     })
   }
 
@@ -195,7 +215,7 @@ export function ClubsPage() {
               </h1>
               <p className="text-blue-200 mt-2">{t('clubsPage.manageClubsAndMemberships')}</p>
             </div>
-            <Link to="/dashboard" className="px-4 py-2 bg-white/10 border border-white/20 rounded-lg text-sm hover:bg-white/15 transition-colors">
+            <Link to="/dashboard" className="px-4 py-2 bg-white/10 border border-white/20 rounded-lg text-sm text-white hover:bg-white/15 transition-colors">
               ← {t('common.back')} {t('clubsPage.title')}
             </Link>
           </div>
@@ -206,16 +226,17 @@ export function ClubsPage() {
           <div className="flex flex-wrap gap-4 items-center">
             <input
               type="text"
+              autoComplete="off"
               placeholder={t('clubsPage.searchClubs')}
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              className="px-3 py-1.5 border border-white/20 bg-white/10 rounded-lg text-sm focus:ring-2 focus:ring-cyan-400 text-blue-100 placeholder-blue-300"
+              className="px-3 py-1.5 border border-white/20 bg-white/10 rounded-lg text-sm focus:ring-2 focus:ring-cyan-400 text-blue-100 placeholder-blue-300 outline-none"
             />
 
             <select
               value={certificationFilter}
               onChange={(e) => setCertificationFilter(e.target.value)}
-              className="px-3 py-1.5 border border-white/20 bg-white/10 rounded-lg text-sm focus:ring-2 focus:ring-cyan-400 text-blue-100"
+              className="px-3 py-1.5 border border-white/20 bg-white/10 rounded-lg text-sm focus:ring-2 focus:ring-cyan-400 text-blue-100 outline-none cursor-pointer [&>option]:bg-slate-800 [&>option]:text-white"
             >
               <option value="all">{t('clubsPage.allLevels')}</option>
               <option value="bronze">{t('clubsPage.bronze')}</option>
@@ -224,12 +245,15 @@ export function ClubsPage() {
               <option value="platinum">{t('clubsPage.platinum')}</option>
             </select>
 
-            <button
-              onClick={() => setShowCreateModal(true)}
-              className="ml-auto px-4 py-1.5 bg-cyan-500 hover:bg-cyan-600 text-white rounded-lg text-sm font-medium transition-colors"
-            >
-              {t('clubsPage.newClub')}
-            </button>
+            {/* VISIBILE SOLO SE ADMIN */}
+            {isAdmin && (
+              <button
+                onClick={handleOpenCreate}
+                className="ml-auto px-4 py-1.5 bg-cyan-500 hover:bg-cyan-600 text-white rounded-lg text-sm font-medium transition-colors"
+              >
+                {t('clubsPage.newClub')}
+              </button>
+            )}
           </div>
         </div>
 
@@ -242,32 +266,40 @@ export function ClubsPage() {
             </div>
           ) : (
             filteredClubs.map((club) => (
-              <div key={club.id} className="bg-white/10 backdrop-blur-sm rounded-xl shadow-sm border border-white/20 p-6 hover:bg-white/15 transition-colors">
-                <div className="flex items-start justify-between mb-3">
-                  <h3 className="font-semibold text-lg text-white">{club.name}</h3>
-                  <span className={`px-2 py-0.5 rounded-full text-xs font-medium border ${getCertificationBadge(club.certification_level)}`}>
-                    {club.certification_level.toUpperCase()}
-                  </span>
+              <div key={club.id} className="bg-white/10 backdrop-blur-sm rounded-xl shadow-sm border border-white/20 p-6 hover:bg-white/15 transition-colors flex flex-col justify-between">
+                <div>
+                  <div className="flex items-start justify-between mb-3">
+                    <h3 className="font-semibold text-lg text-white">{club.name}</h3>
+                    <span className={`px-2 py-0.5 rounded-full text-xs font-medium border ${getCertificationBadge(club.certification_level)}`}>
+                      {club.certification_level.toUpperCase()}
+                    </span>
+                  </div>
+
+                  <p className="text-sm text-blue-300 mb-4">{club.email}</p>
+
+                  <div className="space-y-2 text-sm text-blue-200 mb-4">
+                    {club.phone && <p>📞 {club.phone}</p>}
+                    {club.city && <p>📍 {club.city}, {club.postal_code}</p>}
+                    {club.federation_code && <p>🏳️ Federation: {club.federation_code}</p>}
+                  </div>
                 </div>
 
-                <p className="text-sm text-blue-300 mb-4">{club.email}</p>
-
-                <div className="space-y-2 text-sm text-blue-200 mb-4">
-                  {club.phone && <p>📞 {club.phone}</p>}
-                  {club.city && <p>📍 {club.city}, {club.postal_code}</p>}
-                  {club.federation_code && <p>🏳️ Federation: {club.federation_code}</p>}
-                </div>
-
-                <div className="flex gap-2">
+                <div className="flex gap-2 pt-3 border-t border-white/10">
                   <button onClick={() => fetchClubMembers(club.id)} className="flex-1 px-3 py-1.5 bg-cyan-500/20 border border-cyan-400/30 text-cyan-300 rounded-lg text-sm hover:bg-cyan-500/30 transition-colors">
                     {t('clubsPage.members')}
                   </button>
-                  <button onClick={() => openEdit(club)} className="px-3 py-1.5 bg-blue-500/20 border border-blue-400/30 text-blue-300 rounded-lg text-sm hover:bg-blue-500/30 transition-colors">
-                    {t('clubsPage.edit')}
-                  </button>
-                  <button onClick={() => handleDelete(club.id)} className="px-3 py-1.5 bg-red-500/20 border border-red-400/30 text-red-300 rounded-lg text-sm hover:bg-red-500/30 transition-colors">
-                    {t('clubsPage.delete')}
-                  </button>
+
+                  {/* MODIFICA ED ELIMINA SOLO PER ADMIN */}
+                  {isAdmin && (
+                    <>
+                      <button onClick={() => openEdit(club)} className="px-3 py-1.5 bg-blue-500/20 border border-blue-400/30 text-blue-300 rounded-lg text-sm hover:bg-blue-500/30 transition-colors">
+                        {t('clubsPage.edit')}
+                      </button>
+                      <button onClick={() => handleDelete(club.id)} className="px-3 py-1.5 bg-red-500/20 border border-red-400/30 text-red-300 rounded-lg text-sm hover:bg-red-500/30 transition-colors">
+                        {t('clubsPage.delete')}
+                      </button>
+                    </>
+                  )}
                 </div>
               </div>
             ))
@@ -277,7 +309,15 @@ export function ClubsPage() {
         {/* Club Members Panel */}
         {selectedClubId && (
           <div className="mt-8 bg-white/10 backdrop-blur-sm rounded-xl shadow-sm border border-white/20 p-6">
-            <h3 className="text-lg font-semibold text-white mb-4">{t('clubsPage.clubMembers')}</h3>
+            <div className="flex justify-between items-center mb-4">
+              <h3 className="text-lg font-semibold text-white">{t('clubsPage.clubMembers')}</h3>
+              <button 
+                onClick={() => setSelectedClubId(null)}
+                className="text-xs text-blue-200 hover:text-white px-2.5 py-1 bg-white/10 rounded transition-colors"
+              >
+                ✕ {t('common.close', 'Chiudi')}
+              </button>
+            </div>
             {loadingMembers ? (
               <p className="text-blue-200">{t('clubsPage.loading')}</p>
             ) : clubMembers.length === 0 ? (
@@ -286,8 +326,8 @@ export function ClubsPage() {
               <div className="space-y-3">
                 {clubMembers.map((member) => (
                   <div key={member.id} className="flex items-center justify-between bg-white/5 rounded-lg p-3">
-                    <span className="text-blue-100">{member.user_id}</span>
-                    <span className="px-2 py-1 bg-cyan-500/20 text-cyan-300 rounded text-sm">{member.role}</span>
+                    <span className="text-blue-100 text-sm">{member.user_id}</span>
+                    <span className="px-2 py-1 bg-cyan-500/20 text-cyan-300 rounded text-xs uppercase font-semibold">{member.role}</span>
                   </div>
                 ))}
               </div>
@@ -296,62 +336,62 @@ export function ClubsPage() {
         )}
       </div>
 
-      {/* Create Modal */}
-      {showCreateModal && (
+      {/* CREATE MODAL (SOLO SE ADMIN) */}
+      {isAdmin && showCreateModal && (
         <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
           <div className="bg-slate-800 rounded-xl shadow-xl border border-slate-700 w-full max-w-lg p-6 overflow-y-auto" style={{ maxHeight: '90vh' }}>
             <h2 className="text-xl font-bold text-white mb-4">{t('clubsPage.createNewClub')}</h2>
 
-            <div className="space-y-3">
-              <input type="text" placeholder={t('clubsPage.name')} value={formData.name} onChange={(e) => setFormData({ ...formData, name: e.target.value })} className="w-full px-3 py-2 bg-slate-700 border border-slate-600 rounded-lg text-white focus:ring-2 focus:ring-cyan-400" />
-              <input type="text" placeholder={t('clubsPage.federationCode')} value={formData.federation_code} onChange={(e) => setFormData({ ...formData, federation_code: e.target.value })} className="w-full px-3 py-2 bg-slate-700 border border-slate-600 rounded-lg text-white focus:ring-2 focus:ring-cyan-400" />
-              <input type="email" placeholder={t('clubsPage.emailAddress')} value={formData.email} onChange={(e) => setFormData({ ...formData, email: e.target.value })} className="w-full px-3 py-2 bg-slate-700 border border-slate-600 rounded-lg text-white focus:ring-2 focus:ring-cyan-400" />
-              <input type="text" placeholder={t('clubsPage.phone')} value={formData.phone} onChange={(e) => setFormData({ ...formData, phone: e.target.value })} className="w-full px-3 py-2 bg-slate-700 border border-slate-600 rounded-lg text-white focus:ring-2 focus:ring-cyan-400" />
-              <input type="text" placeholder={t('clubsPage.address')} value={formData.address} onChange={(e) => setFormData({ ...formData, address: e.target.value })} className="w-full px-3 py-2 bg-slate-700 border border-slate-600 rounded-lg text-white focus:ring-2 focus:ring-cyan-400" />
-              <input type="text" placeholder={t('clubsPage.city')} value={formData.city} onChange={(e) => setFormData({ ...formData, city: e.target.value })} className="w-full px-3 py-2 bg-slate-700 border border-slate-600 rounded-lg text-white focus:ring-2 focus:ring-cyan-400" />
-              <input type="text" placeholder={t('clubsPage.postalCode')} value={formData.postal_code} onChange={(e) => setFormData({ ...formData, postal_code: e.target.value })} className="w-full px-3 py-2 bg-slate-700 border border-slate-600 rounded-lg text-white focus:ring-2 focus:ring-cyan-400" />
-              <select value={formData.certification_level} onChange={(e) => setFormData({ ...formData, certification_level: e.target.value })} className="w-full px-3 py-2 bg-slate-700 border border-slate-600 rounded-lg text-white focus:ring-2 focus:ring-cyan-400">
+            <form autoComplete="off" onSubmit={(e) => { e.preventDefault(); handleCreate(); }} className="space-y-3">
+              <input type="text" autoComplete="off" placeholder={t('clubsPage.name')} value={formData.name} onChange={(e) => setFormData({ ...formData, name: e.target.value })} className="w-full px-3 py-2 bg-slate-700 border border-slate-600 rounded-lg text-white focus:ring-2 focus:ring-cyan-400 text-sm outline-none" />
+              <input type="text" autoComplete="off" placeholder={t('clubsPage.federationCode')} value={formData.federation_code} onChange={(e) => setFormData({ ...formData, federation_code: e.target.value })} className="w-full px-3 py-2 bg-slate-700 border border-slate-600 rounded-lg text-white focus:ring-2 focus:ring-cyan-400 text-sm outline-none" />
+              <input type="email" autoComplete="off" placeholder={t('clubsPage.emailAddress')} value={formData.email} onChange={(e) => setFormData({ ...formData, email: e.target.value })} className="w-full px-3 py-2 bg-slate-700 border border-slate-600 rounded-lg text-white focus:ring-2 focus:ring-cyan-400 text-sm outline-none" />
+              <input type="text" autoComplete="off" placeholder={t('clubsPage.phone')} value={formData.phone} onChange={(e) => setFormData({ ...formData, phone: e.target.value })} className="w-full px-3 py-2 bg-slate-700 border border-slate-600 rounded-lg text-white focus:ring-2 focus:ring-cyan-400 text-sm outline-none" />
+              <input type="text" autoComplete="off" placeholder={t('clubsPage.address')} value={formData.address} onChange={(e) => setFormData({ ...formData, address: e.target.value })} className="w-full px-3 py-2 bg-slate-700 border border-slate-600 rounded-lg text-white focus:ring-2 focus:ring-cyan-400 text-sm outline-none" />
+              <input type="text" autoComplete="off" placeholder={t('clubsPage.city')} value={formData.city} onChange={(e) => setFormData({ ...formData, city: e.target.value })} className="w-full px-3 py-2 bg-slate-700 border border-slate-600 rounded-lg text-white focus:ring-2 focus:ring-cyan-400 text-sm outline-none" />
+              <input type="text" autoComplete="off" placeholder={t('clubsPage.postalCode')} value={formData.postal_code} onChange={(e) => setFormData({ ...formData, postal_code: e.target.value })} className="w-full px-3 py-2 bg-slate-700 border border-slate-600 rounded-lg text-white focus:ring-2 focus:ring-cyan-400 text-sm outline-none" />
+              <select value={formData.certification_level} onChange={(e) => setFormData({ ...formData, certification_level: e.target.value })} className="w-full px-3 py-2 bg-slate-700 border border-slate-600 rounded-lg text-white focus:ring-2 focus:ring-cyan-400 text-sm outline-none cursor-pointer [&>option]:bg-slate-800 [&>option]:text-white">
                 <option value="bronze">{t('clubsPage.bronze')}</option>
                 <option value="silver">{t('clubsPage.silver')}</option>
                 <option value="gold">{t('clubsPage.gold')}</option>
                 <option value="platinum">{t('clubsPage.platinum')}</option>
               </select>
-            </div>
 
-            <div className="flex gap-3 mt-6">
-              <button onClick={() => setShowCreateModal(false)} className="flex-1 px-4 py-2 bg-slate-700 text-white rounded-lg hover:bg-slate-600 transition-colors">{t('common.cancel')}</button>
-              <button onClick={handleCreate} className="flex-1 px-4 py-2 bg-cyan-500 text-white rounded-lg hover:bg-cyan-600 transition-colors">{t('clubsPage.create')}</button>
-            </div>
+              <div className="flex gap-3 pt-3">
+                <button type="button" onClick={handleCloseCreate} className="flex-1 px-4 py-2 bg-slate-700 text-white rounded-lg hover:bg-slate-600 transition-colors text-sm">{t('common.cancel')}</button>
+                <button type="submit" className="flex-1 px-4 py-2 bg-cyan-500 hover:bg-cyan-600 text-white rounded-lg text-sm font-medium transition-colors">{t('clubsPage.create')}</button>
+              </div>
+            </form>
           </div>
         </div>
       )}
 
-      {/* Edit Modal */}
-      {editingClub && (
+      {/* EDIT MODAL (SOLO SE ADMIN) */}
+      {isAdmin && editingClub && (
         <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
           <div className="bg-slate-800 rounded-xl shadow-xl border border-slate-700 w-full max-w-lg p-6 overflow-y-auto" style={{ maxHeight: '90vh' }}>
             <h2 className="text-xl font-bold text-white mb-4">{t('clubsPage.editingClub')}</h2>
 
-            <div className="space-y-3">
-              <input type="text" placeholder={t('clubsPage.name')} value={formData.name} onChange={(e) => setFormData({ ...formData, name: e.target.value })} className="w-full px-3 py-2 bg-slate-700 border border-slate-600 rounded-lg text-white focus:ring-2 focus:ring-cyan-400" />
-              <input type="text" placeholder={t('clubsPage.federationCode')} value={formData.federation_code} onChange={(e) => setFormData({ ...formData, federation_code: e.target.value })} className="w-full px-3 py-2 bg-slate-700 border border-slate-600 rounded-lg text-white focus:ring-2 focus:ring-cyan-400" />
-              <input type="email" placeholder={t('clubsPage.emailAddress')} value={formData.email} onChange={(e) => setFormData({ ...formData, email: e.target.value })} className="w-full px-3 py-2 bg-slate-700 border border-slate-600 rounded-lg text-white focus:ring-2 focus:ring-cyan-400" />
-              <input type="text" placeholder={t('clubsPage.phone')} value={formData.phone} onChange={(e) => setFormData({ ...formData, phone: e.target.value })} className="w-full px-3 py-2 bg-slate-700 border border-slate-600 rounded-lg text-white focus:ring-2 focus:ring-cyan-400" />
-              <input type="text" placeholder={t('clubsPage.address')} value={formData.address} onChange={(e) => setFormData({ ...formData, address: e.target.value })} className="w-full px-3 py-2 bg-slate-700 border border-slate-600 rounded-lg text-white focus:ring-2 focus:ring-cyan-400" />
-              <input type="text" placeholder={t('clubsPage.city')} value={formData.city} onChange={(e) => setFormData({ ...formData, city: e.target.value })} className="w-full px-3 py-2 bg-slate-700 border border-slate-600 rounded-lg text-white focus:ring-2 focus:ring-cyan-400" />
-              <input type="text" placeholder={t('clubsPage.postalCode')} value={formData.postal_code} onChange={(e) => setFormData({ ...formData, postal_code: e.target.value })} className="w-full px-3 py-2 bg-slate-700 border border-slate-600 rounded-lg text-white focus:ring-2 focus:ring-cyan-400" />
-              <select value={formData.certification_level} onChange={(e) => setFormData({ ...formData, certification_level: e.target.value })} className="w-full px-3 py-2 bg-slate-700 border border-slate-600 rounded-lg text-white focus:ring-2 focus:ring-cyan-400">
+            <form autoComplete="off" onSubmit={(e) => { e.preventDefault(); handleUpdate(); }} className="space-y-3">
+              <input type="text" autoComplete="off" placeholder={t('clubsPage.name')} value={formData.name} onChange={(e) => setFormData({ ...formData, name: e.target.value })} className="w-full px-3 py-2 bg-slate-700 border border-slate-600 rounded-lg text-white focus:ring-2 focus:ring-cyan-400 text-sm outline-none" />
+              <input type="text" autoComplete="off" placeholder={t('clubsPage.federationCode')} value={formData.federation_code} onChange={(e) => setFormData({ ...formData, federation_code: e.target.value })} className="w-full px-3 py-2 bg-slate-700 border border-slate-600 rounded-lg text-white focus:ring-2 focus:ring-cyan-400 text-sm outline-none" />
+              <input type="email" autoComplete="off" placeholder={t('clubsPage.emailAddress')} value={formData.email} onChange={(e) => setFormData({ ...formData, email: e.target.value })} className="w-full px-3 py-2 bg-slate-700 border border-slate-600 rounded-lg text-white focus:ring-2 focus:ring-cyan-400 text-sm outline-none" />
+              <input type="text" autoComplete="off" placeholder={t('clubsPage.phone')} value={formData.phone} onChange={(e) => setFormData({ ...formData, phone: e.target.value })} className="w-full px-3 py-2 bg-slate-700 border border-slate-600 rounded-lg text-white focus:ring-2 focus:ring-cyan-400 text-sm outline-none" />
+              <input type="text" autoComplete="off" placeholder={t('clubsPage.address')} value={formData.address} onChange={(e) => setFormData({ ...formData, address: e.target.value })} className="w-full px-3 py-2 bg-slate-700 border border-slate-600 rounded-lg text-white focus:ring-2 focus:ring-cyan-400 text-sm outline-none" />
+              <input type="text" autoComplete="off" placeholder={t('clubsPage.city')} value={formData.city} onChange={(e) => setFormData({ ...formData, city: e.target.value })} className="w-full px-3 py-2 bg-slate-700 border border-slate-600 rounded-lg text-white focus:ring-2 focus:ring-cyan-400 text-sm outline-none" />
+              <input type="text" autoComplete="off" placeholder={t('clubsPage.postalCode')} value={formData.postal_code} onChange={(e) => setFormData({ ...formData, postal_code: e.target.value })} className="w-full px-3 py-2 bg-slate-700 border border-slate-600 rounded-lg text-white focus:ring-2 focus:ring-cyan-400 text-sm outline-none" />
+              <select value={formData.certification_level} onChange={(e) => setFormData({ ...formData, certification_level: e.target.value })} className="w-full px-3 py-2 bg-slate-700 border border-slate-600 rounded-lg text-white focus:ring-2 focus:ring-cyan-400 text-sm outline-none cursor-pointer [&>option]:bg-slate-800 [&>option]:text-white">
                 <option value="bronze">{t('clubsPage.bronze')}</option>
                 <option value="silver">{t('clubsPage.silver')}</option>
                 <option value="gold">{t('clubsPage.gold')}</option>
                 <option value="platinum">{t('clubsPage.platinum')}</option>
               </select>
-            </div>
 
-            <div className="flex gap-3 mt-6">
-              <button onClick={() => setEditingClub(null)} className="flex-1 px-4 py-2 bg-slate-700 text-white rounded-lg hover:bg-slate-600 transition-colors">{t('common.cancel')}</button>
-              <button onClick={handleUpdate} className="flex-1 px-4 py-2 bg-cyan-500 text-white rounded-lg hover:bg-cyan-600 transition-colors">{t('clubsPage.saveChanges')}</button>
-            </div>
+              <div className="flex gap-3 pt-3">
+                <button type="button" onClick={handleCloseEdit} className="flex-1 px-4 py-2 bg-slate-700 text-white rounded-lg hover:bg-slate-600 transition-colors text-sm">{t('common.cancel')}</button>
+                <button type="submit" className="flex-1 px-4 py-2 bg-cyan-500 hover:bg-cyan-600 text-white rounded-lg text-sm font-medium transition-colors">{t('clubsPage.saveChanges')}</button>
+              </div>
+            </form>
           </div>
         </div>
       )}

@@ -41,13 +41,13 @@ interface CrewMemberItem {
   role: CrewRole
 }
 
-const ROLE_CONFIG: Record<CrewRole, { max: number; label: string; tag: string }> = {
-  skipper: { max: 1, label: 'Skipper (Responsabile)', tag: 'Skipper' },
-  helm: { max: 1, label: 'Timoniere', tag: 'Timoniere' },
-  tactician: { max: 1, label: 'Tattico', tag: 'Tattico' },
-  trimmer: { max: 4, label: 'Strimatore (Trimmer)', tag: 'Trimmer' },
-  bowman: { max: 2, label: 'Vedetta / Prodiere', tag: 'Prodiere' },
-  crew: { max: Infinity, label: 'Membro Equipaggio', tag: 'Equipaggio' },
+const ROLE_LIMITS: Record<CrewRole, number> = {
+  skipper: 1,
+  helm: 1,
+  tactician: 1,
+  trimmer: 4,
+  bowman: 2,
+  crew: Infinity,
 }
 
 export function RegattaRegistrationPage() {
@@ -82,6 +82,31 @@ export function RegattaRegistrationPage() {
   const [emergencyContact, setEmergencyContact] = useState({ name: '', phone: '' })
   const [signatureAccepted, setSignatureAccepted] = useState(false)
   const [formErrors, setFormErrors] = useState<Record<string, string>>({})
+
+  // Helper dinamici per etichette tradotte dei ruoli
+  const getRoleTag = (role: CrewRole): string => {
+    switch (role) {
+      case 'skipper': return t('crewRoles.skipper', 'Skipper')
+      case 'helm': return t('crewRoles.helm', 'Timoniere')
+      case 'tactician': return t('crewRoles.tactician', 'Tattico')
+      case 'trimmer': return t('crewRoles.trimmer', 'Trimmer')
+      case 'bowman': return t('crewRoles.bowman', 'Prodiero')
+      case 'crew': return t('crewRoles.crew', 'Equipaggio')
+      default: return role
+    }
+  }
+
+  const getRoleLabel = (role: CrewRole): string => {
+    switch (role) {
+      case 'skipper': return t('crewRoles.skipperResponsible', 'Skipper (Responsabile)')
+      case 'helm': return t('crewRoles.helm', 'Timoniere')
+      case 'tactician': return t('crewRoles.tactician', 'Tattico')
+      case 'trimmer': return t('crewRoles.trimmer', 'Trimmer / Regolatore')
+      case 'bowman': return t('crewRoles.bowman', 'Prodiero')
+      case 'crew': return t('crewRoles.crewMember', 'Membro Equipaggio')
+      default: return role
+    }
+  }
 
   // Conteggio dinamico dei ruoli a bordo
   const roleCounts: Record<CrewRole, number> = {
@@ -156,12 +181,12 @@ export function RegattaRegistrationPage() {
     }
 
     const currentRole = newCrewMember.role
-    const maxAllowed = ROLE_CONFIG[currentRole].max
+    const maxAllowed = ROLE_LIMITS[currentRole]
 
     if (roleCounts[currentRole] >= maxAllowed) {
       setFormErrors(prev => ({
         ...prev,
-        newCrew: t('registrationPage.crewLimitReached', { role: ROLE_CONFIG[currentRole].label, max: maxAllowed })
+        newCrew: t('registrationPage.crewLimitReached', { role: getRoleLabel(currentRole), max: maxAllowed })
       }))
       return
     }
@@ -172,7 +197,7 @@ export function RegattaRegistrationPage() {
     let nextAvailableRole: CrewRole = 'crew'
     if (roleCounts.skipper === 0 && currentRole !== 'skipper') {
       nextAvailableRole = 'skipper'
-    } else if (roleCounts.helm < ROLE_CONFIG.helm.max && currentRole !== 'helm') {
+    } else if (roleCounts.helm < ROLE_LIMITS.helm && currentRole !== 'helm') {
       nextAvailableRole = 'helm'
     }
 
@@ -189,7 +214,6 @@ export function RegattaRegistrationPage() {
     const removedRole = crewMembers[index].role
     setCrewMembers(crewMembers.filter((_, i) => i !== index))
 
-    // Se si libera un ruolo primario (skipper/timoniere), proponilo subito nel selettore
     if (removedRole === 'skipper') {
       setNewCrewMember(prev => ({ ...prev, role: 'skipper' }))
     }
@@ -373,13 +397,13 @@ export function RegattaRegistrationPage() {
                       : 'bg-white/10 border-white/20 text-blue-100 focus:ring-2 focus:ring-cyan-400 cursor-pointer'
                   } [&>option]:bg-slate-800 [&>option]:text-white`}
                 >
-                  <option value="ORC">{t('scoringClass.orc')}</option>
-                  <option value="IRC">{t('scoringClass.irс')}</option>
-                  <option value="One Design">{t('scoringClass.oneDesign')}</option>
-                  <option value="Libera">{t('scoringClass.libera')}</option>
-                  <option value="Yardstick">{t('scoringClass.yardstick')}</option>
-                  <option value="PHRF">{t('scoringClass.phrf')}</option>
-                  <option value="Classic">{t('scoringClass.classic')}</option>
+                  <option value="ORC">{t('scoringClass.orc', 'ORC (Club / Internazionale)')}</option>
+                  <option value="IRC">{t('scoringClass.irc', 'IRC')}</option>
+                  <option value="One Design">{t('scoringClass.oneDesign', 'One Design (Monotipo)')}</option>
+                  <option value="Libera">{t('scoringClass.libera', 'Classe Libera / Open')}</option>
+                  <option value="Yardstick">{t('scoringClass.yardstick', 'Portsmouth Yardstick')}</option>
+                  <option value="PHRF">{t('scoringClass.phrf', 'PHRF')}</option>
+                  <option value="Classic">{t('scoringClass.classic', 'Vele d\'Epoca (CIM)')}</option>
                 </select>
               </div>
             </div>
@@ -390,26 +414,26 @@ export function RegattaRegistrationPage() {
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-4">
               <h2 className="text-xl font-semibold text-white">👥 {t('registrationPage.crewMembers')} *</h2>
               
-              {/* Complete summary of all limits */}
+              {/* Badge riassuntivi con nomi ruoli tradotti in italiano */}
               <div className="flex flex-wrap gap-1.5 text-[11px]">
                 <span className={`px-2 py-0.5 rounded border ${
                   roleCounts.skipper === 1 
                     ? 'bg-emerald-950/80 text-emerald-300 border-emerald-500/30' 
                     : 'bg-amber-950/80 text-amber-300 border-amber-500/30 font-semibold'
                 }`}>
-                  Skipper: {roleCounts.skipper}/1 {roleCounts.skipper === 0 && t('registrationPage.required')}
+                  {t('crewRoles.skipper', 'Skipper')}: {roleCounts.skipper}/1 {roleCounts.skipper === 0 && `(${t('registrationPage.required', 'Richiesto')})`}
                 </span>
                 <span className="px-2 py-0.5 bg-white/5 border border-white/15 text-blue-200 rounded">
-                  Helm: {roleCounts.helm}/1
+                  {t('crewRoles.helm', 'Timoniere')}: {roleCounts.helm}/1
                 </span>
                 <span className="px-2 py-0.5 bg-white/5 border border-white/15 text-blue-200 rounded">
-                  Tactician: {roleCounts.tactician}/1
+                  {t('crewRoles.tactician', 'Tattico')}: {roleCounts.tactician}/1
                 </span>
                 <span className="px-2 py-0.5 bg-white/5 border border-white/15 text-blue-200 rounded">
-                  Trimmer: {roleCounts.trimmer}/4
+                  {t('crewRoles.trimmer', 'Trimmer')}: {roleCounts.trimmer}/4
                 </span>
                 <span className="px-2 py-0.5 bg-white/5 border border-white/15 text-blue-200 rounded">
-                  Bowman: {roleCounts.bowman}/2
+                  {t('crewRoles.bowman', 'Prodiero')}: {roleCounts.bowman}/2
                 </span>
               </div>
             </div>
@@ -432,7 +456,7 @@ export function RegattaRegistrationPage() {
                           ? 'bg-emerald-950 text-emerald-300 border-emerald-500/40'
                           : 'bg-cyan-950 text-cyan-300 border-cyan-500/30'
                       }`}>
-                        {ROLE_CONFIG[member.role].tag}
+                        {getRoleTag(member.role)}
                       </span>
                       <p className="text-xs text-blue-200/70 mt-0.5">{member.email}</p>
                     </div>
@@ -472,29 +496,29 @@ export function RegattaRegistrationPage() {
                 placeholder={t('registrationPage.phoneNumberOptional')}
               />
 
-              {/* Role Selection with Specific Limits */}
+              {/* Menu a tendina dei ruoli tradotto in italiano */}
               <select
                 value={newCrewMember.role}
                 onChange={(e) => setNewCrewMember(prev => ({ ...prev, role: e.target.value as CrewRole }))}
                 className="px-3 py-1.5 border border-white/20 bg-white/10 rounded-lg text-sm focus:ring-2 focus:ring-cyan-400 text-blue-100 outline-none cursor-pointer [&>option]:bg-slate-800 [&>option]:text-white"
               >
-                <option value="skipper" disabled={roleCounts.skipper >= ROLE_CONFIG.skipper.max}>
-                  Skipper (Responsabile) ({roleCounts.skipper}/1) {roleCounts.skipper >= 1 ? `— ${t('registrationPage.limitReached')}` : `— ${t('registrationPage.required')}`}
+                <option value="skipper" disabled={roleCounts.skipper >= ROLE_LIMITS.skipper}>
+                  {t('crewRoles.skipperResponsible', 'Skipper (Responsabile)')} ({roleCounts.skipper}/1) {roleCounts.skipper >= 1 ? `— ${t('registrationPage.limitReached', 'Limite raggiunto')}` : `— ${t('registrationPage.required', 'Richiesto')}`}
                 </option>
-                <option value="helm" disabled={roleCounts.helm >= ROLE_CONFIG.helm.max}>
-                  Helm ({roleCounts.helm}/1) {roleCounts.helm >= 1 ? `— ${t('registrationPage.limitReached')}` : ''}
+                <option value="helm" disabled={roleCounts.helm >= ROLE_LIMITS.helm}>
+                  {t('crewRoles.helm', 'Timoniere')} ({roleCounts.helm}/1) {roleCounts.helm >= 1 ? `— ${t('registrationPage.limitReached', 'Limite raggiunto')}` : ''}
                 </option>
-                <option value="tactician" disabled={roleCounts.tactician >= ROLE_CONFIG.tactician.max}>
-                  Tactician ({roleCounts.tactician}/1) {roleCounts.tactician >= 1 ? `— ${t('registrationPage.limitReached')}` : ''}
+                <option value="tactician" disabled={roleCounts.tactician >= ROLE_LIMITS.tactician}>
+                  {t('crewRoles.tactician', 'Tattico')} ({roleCounts.tactician}/1) {roleCounts.tactician >= 1 ? `— ${t('registrationPage.limitReached', 'Limite raggiunto')}` : ''}
                 </option>
-                <option value="trimmer" disabled={roleCounts.trimmer >= ROLE_CONFIG.trimmer.max}>
-                  Trimmer ({roleCounts.trimmer}/4) {roleCounts.trimmer >= 4 ? `— ${t('registrationPage.limitReached')}` : ''}
+                <option value="trimmer" disabled={roleCounts.trimmer >= ROLE_LIMITS.trimmer}>
+                  {t('crewRoles.trimmer', 'Trimmer / Regolatore')} ({roleCounts.trimmer}/4) {roleCounts.trimmer >= 4 ? `— ${t('registrationPage.limitReached', 'Limite raggiunto')}` : ''}
                 </option>
-                <option value="bowman" disabled={roleCounts.bowman >= ROLE_CONFIG.bowman.max}>
-                  Bowman ({roleCounts.bowman}/2) {roleCounts.bowman >= 2 ? `— ${t('registrationPage.limitReached')}` : ''}
+                <option value="bowman" disabled={roleCounts.bowman >= ROLE_LIMITS.bowman}>
+                  {t('crewRoles.bowman', 'Prodiero')} ({roleCounts.bowman}/2) {roleCounts.bowman >= 2 ? `— ${t('registrationPage.limitReached', 'Limite raggiunto')}` : ''}
                 </option>
                 <option value="crew">
-                  Crew Member ({roleCounts.crew}) — Unlimited
+                  {t('crewRoles.crewMember', 'Membro Equipaggio')} ({roleCounts.crew}) — {t('crewRoles.unlimited', 'Illimitato')}
                 </option>
               </select>
             </div>
