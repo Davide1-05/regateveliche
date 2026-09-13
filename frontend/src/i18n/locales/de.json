@@ -63,7 +63,7 @@
     "description": "Verwalten Sie Ihre Regatten und Vereinsaktivitäten von einem Ort aus.",
     "manageRegattas": "Verwalten Sie Ihre Regatten und Vereinsaktivitäten von einem Ort aus.",
     "activeRegattas": "Aktive Regatten",
-    "registeredSailors": "Registrierte Boote",
+    "registeredSailors": "Registrierte Segler",
     "upcomingEvents": "Kommende Veranstaltungen",
     "quickActions": "Schnellaktionen",
     "createNewRegatta": "Neue Regatta erstellen",
@@ -177,7 +177,10 @@
     "windIndicator": "Windindikator",
     "knots": "Knoten",
     "direction": "Richtung",
-    "beaufortScale": "Beaufort-Skala"
+    "beaufortScale": "Beaufort-Skala",
+    "windDirectionAdjust": "Richtung anpassen",
+    "windSpeedAdjust": "Geschwindigkeit anpassen",
+    "resetWind": "Wind zurücksetzen"
   },
   "tacticalPage": {
     "title": "Taktischer Befehl",

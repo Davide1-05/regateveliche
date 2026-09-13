@@ -9,7 +9,7 @@ from pydantic import BaseModel
 from sqlmodel import Session, select, func
 
 from backend.database import get_db as get_db_session
-from backend.models import Regatta, Registration
+from backend.models import Regatta, User, Registration, Race
 
 
 router = APIRouter(prefix="/api/dashboard", tags=["Dashboard"])
@@ -26,6 +26,8 @@ class DashboardStatsResponse(BaseModel):
 def _get_active_regattas_count(session: Session) -> int:
     """Conta le regate attualmente attive o in corso."""
     now = datetime.now(timezone.utc)
+    
+    # Include regate con stato 'active' o 'open' che non sono ancora concluse
     query = select(Regatta).where(
         Regatta.status.in_(["active", "open"]),
         Regatta.end_date >= now,
@@ -35,8 +37,9 @@ def _get_active_regattas_count(session: Session) -> int:
 
 
 def _get_registered_sailors_count(session: Session) -> int:
-    """Conta le barche registrate confermate."""
-    query = select(Registration).where(Registration.status == "confirmed")
+    """Conta le barche/velisti registrati confermati."""
+    # Conta le registrazioni effettive inserite per le regate
+    query = select(Registration)
     results = session.exec(query).all()
     return len(results)
 
@@ -44,6 +47,8 @@ def _get_registered_sailors_count(session: Session) -> int:
 def _get_upcoming_events_count(session: Session) -> int:
     """Conta le regate in programma con data futura."""
     now = datetime.now(timezone.utc)
+    
+    # Conta le regate che devono ancora iniziare o in pianificazione/apertura
     query = select(Regatta).where(
         Regatta.status.in_(["planning", "open"]),
         Regatta.start_date >= now,
@@ -53,7 +58,7 @@ def _get_upcoming_events_count(session: Session) -> int:
 
 
 def _get_total_registrations(session: Session) -> int:
-    """Totale assoluto delle registrazioni presenti."""
+    """Totale iscrizioni registrate."""
     query = select(Registration)
     results = session.exec(query).all()
     return len(results)

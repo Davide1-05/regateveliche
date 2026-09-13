@@ -31,19 +31,23 @@ class User(SQLModel, table=True):
     hashed_password: str = Field(max_length=255)
     full_name: Optional[str] = Field(max_length=255, default=None)
     
+    # Campi profilo e tessera federale
     fiv_number: Optional[str] = Field(default="FIV-883920", max_length=50)
     avatar_url: Optional[str] = Field(default=None, max_length=500)
     operational_status: Optional[str] = Field(default="available", max_length=50)
     
+    # RBAC Role (RF08)
     role: str = Field(
         default="sailor",
         max_length=50,
         index=True
-    )
+    )  # admin, club_manager, race_official, sailor
     
+    # Status flags
     is_active: bool = Field(default=True)
     is_verified: bool = Field(default=False)
     
+    # Timestamps
     created_at: datetime = Field(
         default_factory=datetime.utcnow,
         sa_column=Column(DateTime(timezone=True), server_default=func.now())
@@ -53,6 +57,7 @@ class User(SQLModel, table=True):
         sa_column=Column(DateTime(timezone=True), server_default=func.now(), onupdate=datetime.utcnow)
     )
     
+    # Relationships
     registrations: list["Registration"] = Relationship(back_populates="user")
     club_memberships: list["ClubMembership"] = Relationship(back_populates="user")
 
@@ -93,12 +98,12 @@ class Club(SQLModel, table=True):
         index=True
     )
     name: str = Field(max_length=255, unique=True)
-    federation_code: Optional[str] = Field(max_length=50, unique=True, default=None)
+    federation_code: Optional[str] = Field(max_length=50, unique=True)
     email: str = Field(max_length=255)
-    phone: Optional[str] = Field(max_length=50, default=None)
-    address: Optional[str] = Field(max_length=500, default=None)
-    city: Optional[str] = Field(max_length=100, default=None)
-    postal_code: Optional[str] = Field(max_length=20, default=None)
+    phone: Optional[str] = Field(max_length=50)
+    address: Optional[str] = Field(max_length=500)
+    city: Optional[str] = Field(max_length=100)
+    postal_code: Optional[str] = Field(max_length=20)
     
     certification_level: str = Field(
         default="bronze",
@@ -110,6 +115,7 @@ class Club(SQLModel, table=True):
         sa_column=Column(DateTime(timezone=True), server_default=func.now())
     )
     
+    # Relationships
     members: list["ClubMembership"] = Relationship(back_populates="club")
     regattas: list["Regatta"] = Relationship(back_populates="organizer")
 
@@ -137,108 +143,11 @@ class ClubMembership(SQLModel, table=True):
 
 
 # ============================================================================
-# REGATTA & RACE MANAGEMENT (COMP-RACE)
-# ============================================================================
-
-class Regatta(SQLModel, table=True):
-    """Regatta event entity con relazioni a cascata."""
-    
-    __tablename__ = "regattas"
-    
-    id: uuid.UUID = Field(
-        default_factory=uuid.uuid4,
-        primary_key=True,
-        index=True
-    )
-    name: str = Field(max_length=255)
-    code: str = Field(max_length=10, unique=True)
-    
-    organizer_id: uuid.UUID = Field(foreign_key="clubs.id", index=True)
-    
-    start_date: datetime = Field(index=True)
-    end_date: datetime = Field(index=True)
-    
-    latitude: Optional[float] = Field(default=None, nullable=True)
-    longitude: Optional[float] = Field(default=None, nullable=True)
-    
-    scoring_class: str = Field(max_length=50)
-    
-    status: str = Field(
-        default="planning",
-        max_length=20
-    )
-    
-    created_at: datetime = Field(
-        default_factory=datetime.utcnow,
-        sa_column=Column(DateTime(timezone=True), server_default=func.now())
-    )
-    
-    organizer: Optional[Club] = Relationship(back_populates="regattas")
-    
-    # Relazioni a cascata
-    registrations: list["Registration"] = Relationship(
-        back_populates="regatta",
-        sa_relationship_kwargs={"cascade": "all, delete-orphan"}
-    )
-    races: list["Race"] = Relationship(
-        back_populates="regatta",
-        sa_relationship_kwargs={"cascade": "all, delete-orphan"}
-    )
-    marks: list["Mark"] = Relationship(
-        back_populates="regatta",
-        sa_relationship_kwargs={"cascade": "all, delete-orphan"}
-    )
-    standings: list["RegattaStandings"] = Relationship(
-        sa_relationship_kwargs={"cascade": "all, delete-orphan"}
-    )
-    notices: list["NoticeBoardNotice"] = Relationship(
-        sa_relationship_kwargs={"cascade": "all, delete-orphan"}
-    )
-    protests: list["Protest"] = Relationship(
-        sa_relationship_kwargs={"cascade": "all, delete-orphan"}
-    )
-
-
-class Race(SQLModel, table=True):
-    """Individual race within a regatta."""
-    
-    __tablename__ = "races"
-    
-    id: uuid.UUID = Field(
-        default_factory=uuid.uuid4,
-        primary_key=True,
-        index=True
-    )
-    regatta_id: uuid.UUID = Field(foreign_key="regattas.id", index=True)
-    race_number: int
-    
-    scheduled_start: datetime = Field(index=True)
-    actual_start: Optional[datetime] = None
-    
-    course_type: str = Field(max_length=50)
-    
-    status: str = Field(
-        default="scheduled",
-        max_length=20
-    )
-    
-    created_at: datetime = Field(
-        default_factory=datetime.utcnow,
-        sa_column=Column(DateTime(timezone=True), server_default=func.now())
-    )
-
-    regatta: Optional[Regatta] = Relationship(back_populates="races")
-    start_lines: list["StartLine"] = Relationship(
-        sa_relationship_kwargs={"cascade": "all, delete-orphan"}
-    )
-
-
-# ============================================================================
-# REGISTRATION MODULE (MOD-ADM)
+# REGISTRATION MODULE (MOD-ADM) - eIDAS Compliant (RF01) & CREW MANAGEMENT
 # ============================================================================
 
 class Registration(SQLModel, table=True):
-    """Smart registration form with digital signatures."""
+    """Smart registration form with eIDAS compliant digital signatures."""
     
     __tablename__ = "registrations"
     
@@ -250,9 +159,8 @@ class Registration(SQLModel, table=True):
     regatta_id: uuid.UUID = Field(foreign_key="regattas.id", index=True)
     user_id: uuid.UUID = Field(foreign_key="users.id", index=True)
     
-    boat_name: str = Field(default="Senza Nome", max_length=255)
     boat_class: str = Field(max_length=100)
-    hull_number: Optional[str] = Field(default=None, max_length=50)
+    hull_number: Optional[str] = Field(max_length=50)
     sail_number: str = Field(max_length=50)
     
     skipper_name: str = Field(max_length=255)
@@ -286,13 +194,9 @@ class Registration(SQLModel, table=True):
         sa_column=Column(DateTime(timezone=True), server_default=func.now())
     )
     
-    regatta: Optional[Regatta] = Relationship(back_populates="registrations")
-    user: Optional[User] = Relationship(back_populates="registrations")
+    user: User = Relationship(back_populates="registrations")
     crew_members: list["CrewMember"] = Relationship(
         back_populates="registration",
-        sa_relationship_kwargs={"cascade": "all, delete-orphan"}
-    )
-    telemetry_points: list["TelemetryPoint"] = Relationship(
         sa_relationship_kwargs={"cascade": "all, delete-orphan"}
     )
 
@@ -321,7 +225,76 @@ class CrewMember(SQLModel, table=True):
 
 
 # ============================================================================
-# TELEMETRY & RTK PROCESSING (COMP-TELEM)
+# REGATTA & RACE MANAGEMENT (COMP-RACE)
+# ============================================================================
+
+class Regatta(SQLModel, table=True):
+    """Regatta event entity."""
+    
+    __tablename__ = "regattas"
+    
+    id: uuid.UUID = Field(
+        default_factory=uuid.uuid4,
+        primary_key=True,
+        index=True
+    )
+    name: str = Field(max_length=255)
+    code: str = Field(max_length=10, unique=True)
+    
+    organizer_id: uuid.UUID = Field(foreign_key="clubs.id", index=True)
+    
+    start_date: datetime = Field(index=True)
+    end_date: datetime = Field(index=True)
+    
+    latitude: float = Field(nullable=True)
+    longitude: float = Field(nullable=True)
+    
+    scoring_class: str = Field(max_length=50)
+    
+    status: str = Field(
+        default="planning",
+        max_length=20
+    )
+    
+    created_at: datetime = Field(
+        default_factory=datetime.utcnow,
+        sa_column=Column(DateTime(timezone=True), server_default=func.now())
+    )
+    
+    organizer: Club = Relationship(back_populates="regattas")
+
+
+class Race(SQLModel, table=True):
+    """Individual race within a regatta."""
+    
+    __tablename__ = "races"
+    
+    id: uuid.UUID = Field(
+        default_factory=uuid.uuid4,
+        primary_key=True,
+        index=True
+    )
+    regatta_id: uuid.UUID = Field(foreign_key="regattas.id", index=True)
+    race_number: int
+    
+    scheduled_start: datetime = Field(index=True)
+    actual_start: Optional[datetime] = None
+    
+    course_type: str = Field(max_length=50)
+    
+    status: str = Field(
+        default="scheduled",
+        max_length=20
+    )
+    
+    created_at: datetime = Field(
+        default_factory=datetime.utcnow,
+        sa_column=Column(DateTime(timezone=True), server_default=func.now())
+    )
+
+
+# ============================================================================
+# TELEMETRY & RTK PROCESSING (COMP-TELEM, RF04)
 # ============================================================================
 
 class TelemetryPoint(SQLModel, table=True):
@@ -334,11 +307,11 @@ class TelemetryPoint(SQLModel, table=True):
         primary_key=True
     )
     registration_id: uuid.UUID = Field(foreign_key="registrations.id", index=True)
-    race_id: Optional[uuid.UUID] = Field(default=None, foreign_key="races.id", index=True, nullable=True)
+    race_id: uuid.UUID = Field(foreign_key="races.id", index=True)
     
-    latitude: float = Field(default=0.0)
-    longitude: float = Field(default=0.0)
-    altitude: float = Field(default=0.0)
+    latitude: float = Field(sa_column=Column(String(50)))
+    longitude: float = Field(sa_column=Column(String(50)))
+    altitude: float = Field(default=0.0, sa_column=Column(String(50)))
     
     hdop: float = Field(default=0.0)
     fix_type: str = Field(default="rtk", max_length=20)
@@ -413,7 +386,7 @@ class RegattaStandings(SQLModel, table=True):
         primary_key=True
     )
     regatta_id: uuid.UUID = Field(foreign_key="regattas.id", index=True)
-    registration_id: Optional[uuid.UUID] = Field(default=None, foreign_key="registrations.id", index=True, nullable=True)
+    registration_id: uuid.UUID = Field(foreign_key="registrations.id", index=True)
     
     total_points: float = Field(default=0.0)
     net_points: float = Field(default=0.0)
@@ -469,11 +442,11 @@ class Protest(SQLModel, table=True):
 
 
 # ============================================================================
-# RACE COURSE MANAGEMENT
+# RACE COURSE MANAGEMENT - STARTSYNC ALGORITHM SUPPORT
 # ============================================================================
 
 class StartLine(SQLModel, table=True):
-    """Starting line definition."""
+    """Starting line definition for OCS detection algorithm."""
     
     __tablename__ = "start_lines"
     
@@ -484,10 +457,10 @@ class StartLine(SQLModel, table=True):
     )
     race_id: uuid.UUID = Field(foreign_key="races.id", index=True)
     
-    p1_latitude: float = Field(default=0.0)
-    p1_longitude: float = Field(default=0.0)
-    p2_latitude: float = Field(default=0.0)
-    p2_longitude: float = Field(default=0.0)
+    p1_latitude: float = Field(sa_column=Column(String(50)))
+    p1_longitude: float = Field(sa_column=Column(String(50)))
+    p2_latitude: float = Field(sa_column=Column(String(50)))
+    p2_longitude: float = Field(sa_column=Column(String(50)))
     
     start_time: datetime = Field(sa_type=DateTime(timezone=True), index=True)
     on_course_side: str = Field(default="right", max_length=10)
@@ -529,11 +502,9 @@ class Mark(SQLModel, table=True):
         sa_column=Column(DateTime(timezone=True), server_default=func.now())
     )
 
-    regatta: Optional[Regatta] = Relationship(back_populates="marks")
-
 
 def create_signature_hash(content: str) -> str:
-    """Create SHA-256 hash for eIDAS compliant signature."""
+    """Create SHA-256 hash for eIDAS compliant signature (RF01)."""
     return hashlib.sha256(content.encode('utf-8')).hexdigest()
 
 
@@ -577,7 +548,7 @@ class PaymentTransaction(SQLModel, table=True):
 
 
 # ============================================================================
-# OFFICIAL NOTICE BOARD (ONB) & NOTIFICATIONS
+# OFFICIAL NOTICE BOARD (ONB)
 # ============================================================================
 
 class NoticeBoardNotice(SQLModel, table=True):

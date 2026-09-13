@@ -35,8 +35,6 @@ from backend.models import (
     UserNotificationPreference,
     PaymentTransaction,
     RegattaStandings,
-    RaceResult,
-    Protest,
     Club,
     ClubMembership
 )
@@ -88,7 +86,6 @@ class CrewMemberItem(BaseModel):
 
 class RegistrationCreate(BaseModel):
     regatta_id: uuid.UUID
-    boat_name: str = "Senza Nome"
     boat_class: str
     hull_number: Optional[str] = None
     sail_number: str
@@ -176,6 +173,7 @@ def register(user_data: UserCreate, db: Session = Depends(get_db)):
     db.commit()
     db.refresh(new_user)
 
+    # Genera ed emette subito il token JWT per reindirizzare l'utente direttamente alla Dashboard
     token = create_access_token(data={
         "sub": str(new_user.id),
         "email": new_user.email,
@@ -209,6 +207,7 @@ def login(user_data: UserCreate, db: Session = Depends(get_db)):
 @app.post("/auth/forgot-password")
 @app.post("/api/v1/auth/forgot-password")
 def forgot_password(req: ForgotPasswordRequest, db: Session = Depends(get_db)):
+    """Richiede link di reset password. Stampa il link in console per ambiente locale."""
     target_email = req.email.strip().lower()
     user = db.exec(select(User).where(User.email == target_email)).first()
     
@@ -228,6 +227,7 @@ def forgot_password(req: ForgotPasswordRequest, db: Session = Depends(get_db)):
 @app.post("/auth/reset-password")
 @app.post("/api/v1/auth/reset-password")
 def reset_password(req: ResetPasswordRequest, db: Session = Depends(get_db)):
+    """Valida il token e aggiorna la password su database PostgreSQL con hash Argon2."""
     email = verify_password_reset_token(req.token)
     if not email:
         raise HTTPException(
@@ -326,7 +326,6 @@ def create_registration(
     new_reg = Registration(
         regatta_id=reg.regatta_id,
         user_id=current_user.id,
-        boat_name=reg.boat_name,
         boat_class=reg.boat_class,
         hull_number=reg.hull_number,
         sail_number=reg.sail_number,
@@ -368,7 +367,6 @@ def get_regatta_entries(regatta_id: uuid.UUID, db: Session = Depends(get_db)):
 
         entries.append({
             "id": str(r.id),
-            "boat_name": r.boat_name,
             "sail_number": r.sail_number,
             "boat_class": r.boat_class,
             "hull_number": r.hull_number,
@@ -513,66 +511,16 @@ def update_regatta(regatta_id: uuid.UUID, data: dict, current_user: User = Depen
 
 @app.delete("/regattas/{regatta_id}")
 def delete_regatta(regatta_id: uuid.UUID, current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
-    """Elimina la regata e rimuove a cascata tutti i record correlati per evitare vincoli di Foreign Key."""
-    if current_user.role not in ["admin", "club_manager"]:
+    if current_user.role != "admin":
         raise HTTPException(status_code=403, detail="Insufficient permissions")
     
     regatta = db.exec(select(Regatta).where(Regatta.id == regatta_id)).first()
     if not regatta:
         raise HTTPException(status_code=404, detail="Regatta not found")
     
-    # 1. Recupera ID delle iscrizioni e delle prove collegate
-    registrations = db.exec(select(Registration).where(Registration.regatta_id == regatta_id)).all()
-    reg_ids = [r.id for r in registrations]
-    
-    races = db.exec(select(Race).where(Race.regatta_id == regatta_id)).all()
-    race_ids = [rc.id for rc in races]
-    
-    # 2. Rimuove record dipendenti dalle registrazioni
-    if reg_ids:
-        for tp in db.exec(select(TelemetryPoint).where(TelemetryPoint.registration_id.in_(reg_ids))).all():
-            db.delete(tp)
-        for ocs in db.exec(select(OCSViolation).where(OCSViolation.registration_id.in_(reg_ids))).all():
-            db.delete(ocs)
-        for rr in db.exec(select(RaceResult).where(RaceResult.registration_id.in_(reg_ids))).all():
-            db.delete(rr)
-        for crew in db.exec(select(CrewMember).where(CrewMember.registration_id.in_(reg_ids))).all():
-            db.delete(crew)
-        for pt in db.exec(select(PaymentTransaction).where(PaymentTransaction.registration_id.in_(reg_ids))).all():
-            db.delete(pt)
-
-    # 3. Rimuove record dipendenti dalle prove
-    if race_ids:
-        for sl in db.exec(select(StartLine).where(StartLine.race_id.in_(race_ids))).all():
-            db.delete(sl)
-        for tp in db.exec(select(TelemetryPoint).where(TelemetryPoint.race_id.in_(race_ids))).all():
-            db.delete(tp)
-        for ocs in db.exec(select(OCSViolation).where(OCSViolation.race_id.in_(race_ids))).all():
-            db.delete(ocs)
-        for rr in db.exec(select(RaceResult).where(RaceResult.race_id.in_(race_ids))).all():
-            db.delete(rr)
-        for rc in races:
-            db.delete(rc)
-
-    # 4. Rimuove boe, classifiche, comunicati e proteste
-    for m in db.exec(select(Mark).where(Mark.regatta_id == regatta_id)).all():
-        db.delete(m)
-    for st in db.exec(select(RegattaStandings).where(RegattaStandings.regatta_id == regatta_id)).all():
-        db.delete(st)
-    for nb in db.exec(select(NoticeBoardNotice).where(NoticeBoardNotice.regatta_id == regatta_id)).all():
-        db.delete(nb)
-    for p in db.exec(select(Protest).where(Protest.regatta_id == regatta_id)).all():
-        db.delete(p)
-
-    # 5. Rimuove le registrazioni
-    for r in registrations:
-        db.delete(r)
-
-    # 6. Rimuove la regata
     db.delete(regatta)
     db.commit()
-
-    return {"status": "deleted", "id": str(regatta_id)}
+    return {"status": "deleted"}
 
 @app.get("/registrations/user/{user_id}")
 def get_user_registrations(user_id: uuid.UUID, db: Session = Depends(get_db)):
@@ -1053,150 +1001,14 @@ def update_robotic_buoy_position(
     }
 
 # ============================================================================
-# SIMULATION & DYNAMIC FLEET / COURSE ENDPOINTS
-# ============================================================================
-
-@app.get("/api/simulation/regattas")
-def get_simulation_regattas(db: Session = Depends(get_db)):
-    """Restituisce l'elenco delle regate per popolare il selettore nella Mappa e nella Dashboard."""
-    regattas = db.exec(select(Regatta).order_by(Regatta.start_date.desc())).all()
-    return [
-        {
-            "id": str(r.id),
-            "name": r.name,
-            "code": r.code,
-            "status": r.status,
-            "scoring_class": r.scoring_class,
-            "latitude": r.latitude,
-            "longitude": r.longitude,
-        }
-        for r in regattas
-    ]
-
-@app.get("/api/simulation/regatta/{regatta_id}/course")
-def get_simulation_course(regatta_id: uuid.UUID, db: Session = Depends(get_db)):
-    """Restituisce il centro mappa, le boe (Mark) e la StartLine per la regata scelta."""
-    regatta = db.exec(select(Regatta).where(Regatta.id == regatta_id)).first()
-    if not regatta:
-        raise HTTPException(status_code=404, detail="Regatta not found")
-
-    marks = db.exec(select(Mark).where(Mark.regatta_id == regatta_id)).all()
-    
-    center_lat = regatta.latitude or 41.1350
-    center_lon = regatta.longitude or 9.5680
-    
-    course_marks = []
-    if marks:
-        course_marks = [
-            {
-                "id": str(m.id),
-                "letter": m.mark_letter,
-                "type": m.mark_type,
-                "latitude": m.latitude,
-                "longitude": m.longitude
-            }
-            for m in marks
-        ]
-    else:
-        # Fallback automatico: se non ci sono boe create, posiziona un triangolo olimpico coerente
-        course_marks = [
-            {"id": "w1", "letter": "W", "type": "windward", "latitude": center_lat + 0.0100, "longitude": center_lon},
-            {"id": "l1", "letter": "L", "type": "leeward", "latitude": center_lat, "longitude": center_lon + 0.0100},
-            {"id": "f1", "letter": "F", "type": "finish", "latitude": center_lat, "longitude": center_lon}
-        ]
-
-    # Cerca la StartLine (se presente associata a una Race della regata)
-    race = db.exec(select(Race).where(Race.regatta_id == regatta_id)).first()
-    start_line_data = {
-        "committeeBoatLat": center_lat + 0.002,
-        "committeeBoatLon": center_lon - 0.002,
-        "pinBoatLat": center_lat - 0.002,
-        "pinBoatLon": center_lon + 0.002,
-    }
-    if race:
-        sl = db.exec(select(StartLine).where(StartLine.race_id == race.id)).first()
-        if sl:
-            start_line_data = {
-                "committeeBoatLat": sl.p1_latitude,
-                "committeeBoatLon": sl.p1_longitude,
-                "pinBoatLat": sl.p2_latitude,
-                "pinBoatLon": sl.p2_longitude,
-            }
-
-    return {
-        "centerLat": center_lat,
-        "centerLon": center_lon,
-        "zoom": 14,
-        "courseMarks": course_marks,
-        "startLine": start_line_data
-    }
-
-@app.get("/api/simulation/regatta/{regatta_id}/fleet")
-def get_simulation_fleet(regatta_id: uuid.UUID, db: Session = Depends(get_db)):
-    """Restituisce la flotta registrata a questa regata pronta per la simulazione."""
-    regatta = db.exec(select(Regatta).where(Regatta.id == regatta_id)).first()
-    if not regatta:
-        raise HTTPException(status_code=404, detail="Regatta not found")
-
-    registrations = db.exec(
-        select(Registration).where(
-            Registration.regatta_id == regatta_id,
-            Registration.status == "confirmed"
-        )
-    ).all()
-
-    base_lat = regatta.latitude or 41.1350
-    base_lon = regatta.longitude or 9.5680
-
-    fleet = []
-    for index, reg in enumerate(registrations):
-        # Cerca l'ultimo punto telemetrico salvato
-        telem = db.exec(
-            select(TelemetryPoint)
-            .where(TelemetryPoint.registration_id == reg.id)
-            .order_by(TelemetryPoint.timestamp.desc())
-        ).first()
-
-        lat = telem.latitude if telem else base_lat + (index * 0.002)
-        lon = telem.longitude if telem else base_lon + (index * 0.002)
-        heading = telem.heading if (telem and telem.heading is not None) else 180.0 + (index * 15)
-        sog = telem.speed_over_ground if telem else 6.5
-        cog = telem.course_over_ground if telem else 175.0
-
-        # Recupera il nome del club dell'armatore se registrato
-        club_membership = db.exec(
-            select(ClubMembership).where(ClubMembership.user_id == reg.user_id)
-        ).first()
-        club_name = "Circolo Velico"
-        if club_membership:
-            club = db.exec(select(Club).where(Club.id == club_membership.club_id)).first()
-            if club:
-                club_name = club.name
-
-        fleet.append({
-            "id": f"b-{reg.id}",
-            "registrationId": str(reg.id),
-            "boatName": reg.boat_name,
-            "sailNumber": reg.sail_number,
-            "boatClass": reg.boat_class,
-            "skipperName": reg.skipper_name,
-            "clubName": club_name,
-            "latitude": lat,
-            "longitude": lon,
-            "heading": heading,
-            "sog": sog,
-            "cog": cog
-        })
-
-    return fleet
-
-# ============================================================================
 # DASHBOARD API ROUTES
 # ============================================================================
 
 from backend.api.dashboard_api import register_dashboard_routes
+from backend.api.tactical_api import register_tactical_routes
 
 register_dashboard_routes(app)
+register_tactical_routes(app)
 
 if __name__ == "__main__":
     import uvicorn
