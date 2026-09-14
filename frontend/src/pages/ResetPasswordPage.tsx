@@ -6,6 +6,11 @@ import backgroundImg from '../images/background.png'
 
 const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:8000'
 
+const isValidPassword = (password: string): boolean => {
+  const regex = /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[!@#$%^&*()_+\-=\[\]{};':"\\|,.<>\/?~`])[A-Za-z\d!@#$%^&*()_+\-=\[\]{};':"\\|,.<>\/?~`]{8,}$/
+  return regex.test(password)
+}
+
 function ResetPasswordPage() {
   const { t } = useTranslation()
   const [searchParams] = useSearchParams()
@@ -21,17 +26,26 @@ function ResetPasswordPage() {
     e.preventDefault()
 
     if (!token) {
-      setStatusMsg({ type: 'error', text: t('resetPasswordPage.tokenNotPresentInUrlOrInvalid') })
+      setStatusMsg({
+        type: 'error',
+        text: t('resetPasswordPage.tokenNotPresentInUrlOrInvalid', 'Token non valido o assente nell\'URL. Richiedi un nuovo link.')
+      })
+      return
+    }
+
+    if (!isValidPassword(newPassword)) {
+      setStatusMsg({
+        type: 'error',
+        text: t('resetPasswordPage.passwordComplexity', 'La password deve contenere almeno 8 caratteri, una lettera maiuscola, una minuscola, un numero e un carattere speciale (es. !@#$%).')
+      })
       return
     }
 
     if (newPassword !== confirmPassword) {
-      setStatusMsg({ type: 'error', text: t('resetPasswordPage.passwordsDoNotMatch') })
-      return
-    }
-
-    if (newPassword.length < 6) {
-      setStatusMsg({ type: 'error', text: t('resetPasswordPage.passwordMinLength') })
+      setStatusMsg({
+        type: 'error',
+        text: t('resetPasswordPage.passwordsDoNotMatch', 'Le password non coincidono.')
+      })
       return
     }
 
@@ -46,7 +60,7 @@ function ResetPasswordPage() {
 
       setStatusMsg({
         type: 'success',
-        text: res.data?.message || t('resetPasswordPage.passwordUpdatedSuccessfully')
+        text: res.data?.message || t('resetPasswordPage.passwordUpdatedSuccessfully', 'Password aggiornata con successo! Reindirizzamento al login in corso...')
       })
 
       setTimeout(() => {
@@ -55,7 +69,7 @@ function ResetPasswordPage() {
     } catch (err: any) {
       setStatusMsg({
         type: 'error',
-        text: err.response?.data?.detail || t('resetPasswordPage.errorUpdatingPassword')
+        text: err.response?.data?.detail || t('resetPasswordPage.errorUpdatingPassword', 'Si è verificato un errore durante l\'aggiornamento della password.')
       })
     } finally {
       setLoading(false)
@@ -64,7 +78,6 @@ function ResetPasswordPage() {
 
   return (
     <div className="min-h-screen flex items-center justify-center px-4 py-12">
-      {/* Background overlay */}
       <div
         className="fixed inset-0 bg-cover bg-center bg-no-repeat"
         style={{ backgroundImage: `url(${backgroundImg})` }}
@@ -75,9 +88,11 @@ function ResetPasswordPage() {
       <div className="relative z-10 w-full max-w-md">
         <div className="bg-white/10 backdrop-blur-md rounded-2xl shadow-xl border border-white/20 p-8 text-white">
           <div className="text-center mb-6">
-            <h1 className="text-2xl font-bold text-white">{t('resetPasswordPage.title')}</h1>
+            <h1 className="text-2xl font-bold text-white">
+              {t('resetPasswordPage.title', 'Reimposta Password')}
+            </h1>
             <p className="text-xs text-blue-200 mt-1">
-              {t('resetPasswordPage.subtitle')}
+              {t('resetPasswordPage.subtitle', 'Inserisci la tua nuova chiave di accesso.')}
             </p>
           </div>
 
@@ -96,20 +111,20 @@ function ResetPasswordPage() {
           {!token ? (
             <div className="text-center py-4">
               <p className="text-sm text-amber-200 mb-4">
-                {t('resetPasswordPage.noTokenProvided')}
+                {t('resetPasswordPage.noTokenProvided', 'Nessun token di sicurezza trovato. Usa il link ricevuto via email.')}
               </p>
               <Link
                 to="/login"
                 className="inline-block px-5 py-2.5 rounded-xl bg-cyan-500 text-blue-950 font-bold text-xs hover:bg-cyan-400 transition-colors"
               >
-                {t('resetPasswordPage.returnToLogin')}
+                {t('resetPasswordPage.returnToLogin', 'Torna al Login')}
               </Link>
             </div>
           ) : (
             <form onSubmit={handleSubmit} className="space-y-4">
               <div>
                 <label className="block text-xs uppercase tracking-wider text-blue-100 mb-1">
-                  {t('resetPasswordPage.newPassword')}
+                  {t('resetPasswordPage.newPassword', 'Nuova Password')}
                 </label>
                 <input
                   type="password"
@@ -124,7 +139,7 @@ function ResetPasswordPage() {
 
               <div>
                 <label className="block text-xs uppercase tracking-wider text-blue-100 mb-1">
-                  {t('resetPasswordPage.confirmNewPassword')}
+                  {t('resetPasswordPage.confirmNewPassword', 'Conferma Nuova Password')}
                 </label>
                 <input
                   type="password"
@@ -142,12 +157,15 @@ function ResetPasswordPage() {
                 disabled={loading || !newPassword}
                 className="w-full bg-gradient-to-r from-cyan-400 to-blue-400 text-blue-900 py-3 rounded-lg font-bold hover:from-cyan-300 hover:to-blue-300 transition-all shadow-md disabled:opacity-50 disabled:cursor-not-allowed mt-2"
               >
-                {loading ? t('resetPasswordPage.saving') : t('resetPasswordPage.confirmNewPasswordBtn')}
+                {loading 
+                  ? t('resetPasswordPage.saving', 'Salvataggio in corso...') 
+                  : t('resetPasswordPage.confirmNewPasswordBtn', 'Conferma Nuova Password')
+                }
               </button>
 
               <div className="text-center pt-2">
                 <Link to="/login" className="text-xs text-cyan-200 hover:text-white transition-colors">
-                  {t('resetPasswordPage.backToLogin')}
+                  {t('resetPasswordPage.backToLogin', '← Torna al Login')}
                 </Link>
               </div>
             </form>

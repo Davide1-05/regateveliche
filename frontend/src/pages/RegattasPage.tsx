@@ -98,6 +98,8 @@ export function RegattasPage() {
   const [searchQuery, setSearchQuery] = useState('')
   const [statusFilter, setStatusFilter] = useState<string>('all')
   const [clubFilter, setClubFilter] = useState<string>('all')
+  const [startDateFrom, setStartDateFrom] = useState('')
+  const [startDateTo, setStartDateTo] = useState('')
 
   // Modals and Forms
   const [showCreateModal, setShowCreateModal] = useState(false)
@@ -119,7 +121,7 @@ export function RegattasPage() {
     fetchClubs()
   }, [])
 
-  // Filter application
+  // Filter application con supporto al range delle date
   useEffect(() => {
     let filtered = regattas
 
@@ -138,8 +140,24 @@ export function RegattasPage() {
       filtered = filtered.filter(r => r.organizer_id === clubFilter)
     }
 
+    // Filtro per data di inizio DA
+    if (startDateFrom) {
+      filtered = filtered.filter(r => {
+        const rDate = r.start_date.split('T')[0]
+        return rDate >= startDateFrom
+      })
+    }
+
+    // Filtro per data di inizio A
+    if (startDateTo) {
+      filtered = filtered.filter(r => {
+        const rDate = r.start_date.split('T')[0]
+        return rDate <= startDateTo
+      })
+    }
+
     setFilteredRegattas(filtered)
-  }, [regattas, searchQuery, statusFilter, clubFilter])
+  }, [regattas, searchQuery, statusFilter, clubFilter, startDateFrom, startDateTo])
 
   const fetchRegattas = async () => {
     try {
@@ -393,7 +411,7 @@ export function RegattasPage() {
               </Link>
             </header>
 
-            {/* FILTER BAR */}
+            {/* FILTER BAR CON RICERCA E RANGE DATE */}
             <div className="bg-white/10 backdrop-blur-sm rounded-xl shadow-sm border border-white/20 p-4 mb-6">
               <div className="flex flex-wrap gap-4 items-center">
                 <input
@@ -428,6 +446,42 @@ export function RegattasPage() {
                     <option key={club.id} value={club.id}>{club.name}</option>
                   ))}
                 </select>
+
+                {/* FILTRO RANGE DATA DI INIZIO */}
+                <div className="flex items-center gap-2">
+                  <span className="text-xs text-blue-200">
+                    {t('regattasPage.dateFrom', 'Inizio Da')}:
+                  </span>
+                  <input
+                    type="date"
+                    value={startDateFrom}
+                    onChange={(e) => setStartDateFrom(e.target.value)}
+                    className="px-2.5 py-1.5 border border-white/20 bg-white/10 rounded-lg text-sm focus:ring-2 focus:ring-cyan-400 text-blue-100 outline-none [color-scheme:dark]"
+                  />
+                </div>
+
+                <div className="flex items-center gap-2">
+                  <span className="text-xs text-blue-200">
+                    {t('regattasPage.dateTo', 'A')}:
+                  </span>
+                  <input
+                    type="date"
+                    min={startDateFrom}
+                    value={startDateTo}
+                    onChange={(e) => setStartDateTo(e.target.value)}
+                    className="px-2.5 py-1.5 border border-white/20 bg-white/10 rounded-lg text-sm focus:ring-2 focus:ring-cyan-400 text-blue-100 outline-none [color-scheme:dark]"
+                  />
+                </div>
+
+                {(startDateFrom || startDateTo) && (
+                  <button
+                    type="button"
+                    onClick={() => { setStartDateFrom(''); setStartDateTo(''); }}
+                    className="text-xs text-cyan-300 hover:text-white underline cursor-pointer"
+                  >
+                    {t('regattasPage.clearDates', 'Azzera date')}
+                  </button>
+                )}
 
                 {/* VISIBILE SOLO SE ADMIN */}
                 {isAdmin && (
@@ -500,9 +554,10 @@ export function RegattasPage() {
                         {/* AZIONI RISERVATE ESCLUSIVAMENTE AD ADMIN */}
                         {isAdmin && (
                           <>
+                            {/* TASTO MODIFICA CON LO STESSO IDENTICO COLORE DI 'MAPPA PERCORSO' */}
                             <button
                               onClick={() => openEdit(regatta)}
-                              className="px-3 py-1.5 bg-slate-700 border border-slate-600 text-white hover:bg-slate-600 rounded-lg text-xs transition-colors"
+                              className="px-3 py-1.5 bg-cyan-500/20 border border-cyan-400/30 text-cyan-300 hover:bg-cyan-500/30 rounded-lg text-xs transition-colors"
                             >
                               {t('common.edit')}
                             </button>
@@ -724,6 +779,8 @@ export function RegattasPage() {
                   <option value="planning">Planning</option>
                   <option value="open">Open</option>
                   <option value="closed">Closed</option>
+                  <option value="active">Active</option>
+                  <option value="completed">Completed</option>
                 </select>
 
                 <div className="flex gap-3 mt-6">

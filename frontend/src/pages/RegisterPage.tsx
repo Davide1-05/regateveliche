@@ -43,21 +43,21 @@ function RegisterPage() {
     const errors: string[] = []
 
     if (!isValidFullName(name)) {
-      errors.push('Inserisci sia Nome che Cognome (senza numeri o simboli speciali).')
+      errors.push(t('register.invalidFullName', 'Inserisci sia Nome che Cognome (senza numeri o simboli speciali).'))
     }
 
     if (!isValidEmail(email)) {
-      errors.push('Inserisci un indirizzo email valido.')
+      errors.push(t('register.invalidEmail', 'Inserisci un indirizzo email valido.'))
     }
 
     if (!isValidPassword(password)) {
       errors.push(
-        'La password deve contenere almeno 8 caratteri, una lettera maiuscola, una minuscola, un numero e un carattere speciale (es. !@#$%).'
+        t('register.passwordComplexity', 'La password deve contenere almeno 8 caratteri, una lettera maiuscola, una minuscola, un numero e un carattere speciale (es. !@#$%).')
       )
     }
 
     if (password !== confirmPassword) {
-      errors.push(t('register.confirmPassword') || 'Le password non coincidono.')
+      errors.push(t('register.passwordsDoNotMatch', 'Le password non coincidono.'))
     }
 
     return errors
@@ -93,8 +93,9 @@ function RegisterPage() {
 
       let token = response.data?.access_token
       let tokenType = response.data?.token_type || 'bearer'
+      let role = response.data?.role || 'sailor'
 
-      // Fallback: se il backend rispondeva con il vecchio formato senza token, effettua login istantaneo
+      // Fallback: se il backend risponde con il vecchio formato senza token, effettua login istantaneo
       if (!token) {
         const loginRes = await axios.post(`${API_BASE_URL}/auth/login`, {
           email: email.trim(),
@@ -102,19 +103,21 @@ function RegisterPage() {
         })
         token = loginRes.data.access_token
         tokenType = loginRes.data.token_type || 'bearer'
+        role = loginRes.data.role || 'sailor'
       }
 
-      // Salva token di autenticazione e reindirizza alla Dashboard
+      // Salva token e ruolo di autenticazione, poi reindirizza alla Dashboard
       localStorage.setItem('access_token', token)
       localStorage.setItem('token_type', tokenType)
+      localStorage.setItem('user_role', role)
       navigate('/dashboard')
     } catch (err: any) {
       if (axios.isAxiosError(err)) {
         setApiError(
-          err.response?.data?.detail || t('register.createAccount')
+          err.response?.data?.detail || t('register.createAccount', 'Crea Account')
         )
       } else {
-        setApiError(t('common.loading'))
+        setApiError(t('common.loading', 'Caricamento...'))
       }
     } finally {
       setLoading(false)

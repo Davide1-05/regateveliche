@@ -13,7 +13,7 @@ export interface UserData {
   operationalStatus?: 'available' | 'racing' | 'offline';
 }
 
-const API_BASE_URL = 'http://localhost:8000';
+const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:8000';
 
 const UserProfileDrawer: React.FC<{ onLogout?: () => void }> = ({ onLogout }) => {
   const { t } = useTranslation();
@@ -21,21 +21,19 @@ const UserProfileDrawer: React.FC<{ onLogout?: () => void }> = ({ onLogout }) =>
 
   const [isOpen, setIsOpen] = useState(false);
   const [isModalOpen, setIsModalOpen] = useState(false);
-  const [activeTab, setActiveTab] = useState<'tessera' | 'anagrafica' | 'credenziali'>('tessera');
+  const [activeTab, setActiveTab] = useState<'tessera' | 'anagrafica'>('tessera');
   const [status, setStatus] = useState<'available' | 'racing' | 'offline'>('available');
-  
+
   const [userData, setUserData] = useState<UserData>({
     id: 'usr_883920_reg',
     fullName: 'Davide Capitano',
     email: 'davidecapitano@gmail.com',
-    role: 'ADMIN',
+    role: 'SAILOR',
     fivNumber: 'FIV-883920',
     avatarUrl: localStorage.getItem('user_avatar') || null
   });
 
-  const [copiedCode, setCopiedCode] = useState(false);
-  const [copiedToken, setCopiedToken] = useState(false);
-  const [resetEmailSent, setResetEmailSent] = useState(false);
+  const [copiedEmail, setCopiedEmail] = useState(false);
 
   const [menuTheme, setMenuTheme] = useState<'dark' | 'light'>(() => {
     return localStorage.getItem('menu_theme') === 'light' ? 'light' : 'dark';
@@ -43,9 +41,6 @@ const UserProfileDrawer: React.FC<{ onLogout?: () => void }> = ({ onLogout }) =>
 
   const menuRef = useRef<HTMLDivElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
-
-  // Generatore deterministico di PIN di stazza basato sul FIV
-  const checkinPin = "842-190";
 
   const getAuthToken = (): string | null => {
     const directToken = 
@@ -85,7 +80,7 @@ const UserProfileDrawer: React.FC<{ onLogout?: () => void }> = ({ onLogout }) =>
           id: data.id || 'usr_883920_reg',
           fullName: data.full_name || data.email.split('@')[0],
           email: data.email,
-          role: data.role ? String(data.role).toUpperCase() : 'ADMIN',
+          role: data.role ? String(data.role).toUpperCase() : (localStorage.getItem('user_role')?.toUpperCase() || 'SAILOR'),
           fivNumber: data.fiv_number || 'FIV-883920',
           avatarUrl: data.avatar_url
             ? (data.avatar_url.startsWith('http') ? data.avatar_url : `${API_BASE_URL}${data.avatar_url}`)
@@ -97,7 +92,7 @@ const UserProfileDrawer: React.FC<{ onLogout?: () => void }> = ({ onLogout }) =>
         }
       }
     } catch (err) {
-      console.warn('Errore sync profilo DB, uso fallback locale:', err);
+      console.warn('Errore sincronizzazione profilo utente:', err);
     }
   };
 
@@ -120,7 +115,7 @@ const UserProfileDrawer: React.FC<{ onLogout?: () => void }> = ({ onLogout }) =>
     if (!file) return;
 
     if (!file.type.startsWith('image/')) {
-      alert(t('profileDrawer.validImageFormats'));
+      alert(t('profileDrawer.validImageFormats', 'Seleziona un formato immagine valido'));
       return;
     }
 
@@ -192,43 +187,10 @@ const UserProfileDrawer: React.FC<{ onLogout?: () => void }> = ({ onLogout }) =>
       localStorage.removeItem('token');
       localStorage.removeItem('access_token');
       localStorage.removeItem('user');
+      localStorage.removeItem('user_role');
       localStorage.removeItem('user_avatar');
       navigate('/login');
     }
-  };
-
-  // Funzione Download Pass Concorrente
-  const handleDownloadPass = () => {
-    const passData = {
-      manifest: "REGATTA_OFFICIAL_COMPETITOR_PASS",
-      issued_at: new Date().toISOString(),
-      athlete: {
-        id: userData.id,
-        name: userData.fullName,
-        email: userData.email,
-        role: userData.role,
-        fiv_license: userData.fivNumber || "FIV-883920",
-        medical_clearance: "VALID_AGONISTICA_B1_2026",
-        insurance_rc: "WORLD_SAILING_COMPLIANT_ACTIVE"
-      },
-      checkin_token: `TOKEN-${(userData.fivNumber || '883920').replace(/[^0-9]/g, '')}-SECURE-REGATTA-2026`,
-      quick_pin: checkinPin
-    };
-
-    const blob = new Blob([JSON.stringify(passData, null, 2)], { type: 'application/json' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `PASS_CONCORRENTE_${(userData.fivNumber || 'FIV').replace(/\s+/g, '_')}.json`;
-    document.body.appendChild(a);
-    a.click();
-    document.body.removeChild(a);
-    URL.revokeObjectURL(url);
-  };
-
-  const handleSendResetEmail = () => {
-    setResetEmailSent(true);
-    setTimeout(() => setResetEmailSent(false), 4000);
   };
 
   const toggleMenuTheme = () => {
@@ -240,14 +202,14 @@ const UserProfileDrawer: React.FC<{ onLogout?: () => void }> = ({ onLogout }) =>
   };
 
   const statusConfig = {
-    available: { label: t('profileDrawer.statusAvailable'), color: 'bg-emerald-500', text: menuTheme === 'dark' ? 'text-emerald-300' : 'text-emerald-600' },
-    racing: { label: t('profileDrawer.statusRacing'), color: 'bg-amber-500', text: menuTheme === 'dark' ? 'text-amber-300' : 'text-amber-600' },
-    offline: { label: t('profileDrawer.statusOffline'), color: 'bg-slate-400', text: menuTheme === 'dark' ? 'text-slate-400' : 'text-slate-500' }
+    available: { label: t('profileDrawer.statusAvailable', 'Disponibile'), color: 'bg-emerald-500', text: menuTheme === 'dark' ? 'text-emerald-300' : 'text-emerald-600' },
+    racing: { label: t('profileDrawer.statusRacing', 'In Regata'), color: 'bg-amber-500', text: menuTheme === 'dark' ? 'text-amber-300' : 'text-amber-600' },
+    offline: { label: t('profileDrawer.statusOffline', 'Non in Servizio'), color: 'bg-slate-400', text: menuTheme === 'dark' ? 'text-slate-400' : 'text-slate-500' }
   };
 
   const displayName = userData?.fullName || 'Davide Capitano';
   const displayEmail = userData?.email || 'davidecapitano@gmail.com';
-  const displayRole = userData?.role || 'ADMIN';
+  const displayRole = userData?.role || 'SAILOR';
   const initialLetter = (displayName.charAt(0) || 'D').toUpperCase();
   const isDark = menuTheme === 'dark';
 
@@ -291,12 +253,11 @@ const UserProfileDrawer: React.FC<{ onLogout?: () => void }> = ({ onLogout }) =>
               className={`p-4 border-b ${isDark ? 'border-slate-800' : 'border-slate-200'}`}
             >
               <div className="flex items-center gap-3.5">
-                {/* Cerchio Avatar Ingrandito con '+' */}
                 <div className="relative flex-shrink-0">
                   <div
                     onClick={() => fileInputRef.current?.click()}
                     className="w-16 h-16 rounded-full bg-gradient-to-br from-cyan-600 to-blue-700 text-white flex items-center justify-center font-bold text-xl shadow-lg overflow-hidden border-2 border-white/20 cursor-pointer group"
-                    title="Clicca per caricare una foto"
+                    title={t('profileDrawer.clickUploadPhoto', 'Clicca per caricare una foto')}
                   >
                     {userData.avatarUrl ? (
                       <img src={userData.avatarUrl} alt={displayName} className="w-full h-full object-cover group-hover:opacity-85 transition-opacity" />
@@ -312,7 +273,7 @@ const UserProfileDrawer: React.FC<{ onLogout?: () => void }> = ({ onLogout }) =>
                       fileInputRef.current?.click();
                     }}
                     className="absolute -bottom-0.5 -right-0.5 w-6 h-6 rounded-full bg-cyan-500 hover:bg-cyan-400 text-white flex items-center justify-center shadow-md border-2 border-[#111c38] transition-transform hover:scale-110"
-                    title="Carica foto"
+                    title={t('profileDrawer.uploadPhoto', 'Carica foto')}
                   >
                     <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" strokeWidth={3} viewBox="0 0 24 24">
                       <path strokeLinecap="round" strokeLinejoin="round" d="M12 4v16m8-8H4" />
@@ -326,7 +287,6 @@ const UserProfileDrawer: React.FC<{ onLogout?: () => void }> = ({ onLogout }) =>
                   />
                 </div>
 
-                {/* Info Utente con BADGE ADMIN a destra */}
                 <div className="flex-1 min-w-0 flex flex-col justify-center">
                   <div className="flex items-center justify-between gap-2">
                     <h3 className={`text-base font-bold truncate ${isDark ? 'text-white' : 'text-slate-900'}`} title={displayName}>
@@ -334,9 +294,11 @@ const UserProfileDrawer: React.FC<{ onLogout?: () => void }> = ({ onLogout }) =>
                     </h3>
                     <span
                       className={`text-[10px] uppercase font-bold tracking-wider px-2 py-0.5 rounded border shrink-0 ${
-                        isDark
-                          ? 'bg-cyan-500/20 text-cyan-300 border-cyan-500/30'
-                          : 'bg-cyan-50 text-cyan-700 border-cyan-200'
+                        displayRole === 'ADMIN'
+                          ? 'bg-amber-500/20 text-amber-300 border-amber-500/30'
+                          : isDark
+                            ? 'bg-cyan-500/20 text-cyan-300 border-cyan-500/30'
+                            : 'bg-cyan-50 text-cyan-700 border-cyan-200'
                       }`}
                     >
                       {displayRole}
@@ -355,7 +317,7 @@ const UserProfileDrawer: React.FC<{ onLogout?: () => void }> = ({ onLogout }) =>
                     : 'bg-white border-slate-200 hover:border-slate-300 shadow-sm'
                 }`}
               >
-                <span className={isDark ? 'text-slate-400' : 'text-slate-500'}>{t('profileDrawer.operationalStatus')}</span>
+                <span className={isDark ? 'text-slate-400' : 'text-slate-500'}>{t('profileDrawer.operationalStatus', 'Stato Operativo')}</span>
                 <div className="flex items-center gap-1.5">
                   <span className={`w-2 h-2 rounded-full ${statusConfig[status].color}`} />
                   <span className={`font-medium ${statusConfig[status].text}`}>{statusConfig[status].label}</span>
@@ -367,7 +329,7 @@ const UserProfileDrawer: React.FC<{ onLogout?: () => void }> = ({ onLogout }) =>
             <div className={`max-h-[65vh] overflow-y-auto divide-y ${isDark ? 'divide-slate-800/80' : 'divide-slate-100'}`}>
               <div className="p-2 space-y-0.5">
                 <span className={`px-3 pt-2 pb-1 text-[11px] font-bold uppercase tracking-wider block ${isDark ? 'text-slate-400' : 'text-slate-400'}`}>
-                  {t('profileDrawer.mySpace')}
+                  {t('profileDrawer.mySpace', 'Il Mio Spazio')}
                 </span>
 
                 <Link
@@ -381,12 +343,12 @@ const UserProfileDrawer: React.FC<{ onLogout?: () => void }> = ({ onLogout }) =>
                     <svg className="w-4 h-4 text-emerald-500 flex-shrink-0" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24">
                       <path strokeLinecap="round" strokeLinejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
                     </svg>
-                    <span>{t('profileDrawer.registrationsRegattas')}</span>
+                    <span>{t('profileDrawer.registrationsRegattas', 'Iscrizioni & Regate')}</span>
                   </div>
                   <span className={`text-[11px] font-semibold px-2 py-0.5 rounded-full border ${
                     isDark ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/30' : 'bg-emerald-50 text-emerald-700 border-emerald-200'
                   }`}>
-                    {t('profileDrawer.live')}
+                    {t('profileDrawer.live', 'Live')}
                   </span>
                 </Link>
 
@@ -400,7 +362,7 @@ const UserProfileDrawer: React.FC<{ onLogout?: () => void }> = ({ onLogout }) =>
                   <svg className="w-4 h-4 text-cyan-500 flex-shrink-0" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24">
                     <path strokeLinecap="round" strokeLinejoin="round" d="M9 20l-5.447-2.724A1 1 0 013 16.382V5.618a1 1 0 011.447-.894L9 7m0 13l6-3m-6 3V7m6 10l4.553 2.276A1 1 0 0021 18.382V7.618a1 1 0 00-.553-.894L15 4m0 13V4m0 0L9 7" />
                   </svg>
-                  <span>{t('profileDrawer.mapLiveTracking')}</span>
+                  <span>{t('profileDrawer.mapLiveTracking', 'Mappa & Live Tracking')}</span>
                 </Link>
 
                 <Link
@@ -413,14 +375,14 @@ const UserProfileDrawer: React.FC<{ onLogout?: () => void }> = ({ onLogout }) =>
                   <svg className="w-4 h-4 text-amber-500 flex-shrink-0" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24">
                     <path strokeLinecap="round" strokeLinejoin="round" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4" />
                   </svg>
-                  <span>{t('profileDrawer.affiliatedSailingClubs')}</span>
+                  <span>{t('profileDrawer.affiliatedSailingClubs', 'Circoli Nautici Affiliati')}</span>
                 </Link>
               </div>
 
-              {/* SEZIONE DOCUMENTI & CREDENZIALI RECUPERO */}
+              {/* Sezione Documenti */}
               <div className="p-2 space-y-0.5">
                 <span className={`px-3 pt-2 pb-1 text-[11px] font-bold uppercase tracking-wider block ${isDark ? 'text-slate-400' : 'text-slate-400'}`}>
-                  {t('profileDrawer.documentsAccreditation')}
+                  {t('profileDrawer.documentsAccreditation', 'Documenti & Profilo')}
                 </span>
 
                 <button
@@ -441,40 +403,12 @@ const UserProfileDrawer: React.FC<{ onLogout?: () => void }> = ({ onLogout }) =>
                       </svg>
                     </div>
                     <div>
-                      <span className="font-medium block leading-tight">{t('profileDrawer.fivCardVisit')}</span>
-                      <span className="text-[11px] text-slate-400">{t('profileDrawer.sportingEligibility')}</span>
+                      <span className="font-medium block leading-tight">{t('profileDrawer.fivCardVisit', 'Tessera FIV & Visita')}</span>
+                      <span className="text-[11px] text-slate-400">{t('profileDrawer.sportingEligibility', 'Idoneità agonistica attiva')}</span>
                     </div>
                   </div>
                   <span className="text-[10px] bg-emerald-500/20 text-emerald-400 font-bold px-2 py-0.5 rounded-full border border-emerald-500/30">
-                    {t('profileDrawer.active')}
-                  </span>
-                </button>
-
-                {/* NUOVO PULSANTE RECUPERO & CREDENZIALI DI BORDO */}
-                <button
-                  type="button"
-                  onClick={() => {
-                    setIsOpen(false);
-                    setActiveTab('credenziali');
-                    setIsModalOpen(true);
-                  }}
-                  className={`w-full flex items-center justify-between px-3 py-2 text-sm rounded-xl transition-all text-left ${
-                    isDark ? 'text-slate-200 hover:text-white hover:bg-slate-800/80' : 'text-slate-700 hover:text-slate-900 hover:bg-slate-100'
-                  }`}
-                >
-                  <div className="flex items-center gap-3">
-                    <div className="w-7 h-7 rounded-lg bg-purple-500/10 text-purple-400 flex items-center justify-center border border-purple-500/20">
-                      <svg className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24">
-                        <path strokeLinecap="round" strokeLinejoin="round" d="M15 7a2 2 0 012 2m4 0a6 6 0 01-7.743 5.743L11 17H9v2H7v2H4a1 1 0 01-1-1v-2.586a1 1 0 01.293-.707l5.964-5.964A6 6 0 1121 9z" />
-                      </svg>
-                    </div>
-                    <div>
-                      <span className="font-medium block leading-tight">{t('profileDrawer.recoveryCredentials')}</span>
-                      <span className="text-[11px] text-purple-300 font-semibold">{t('profileDrawer.qrCheckinTablet')}</span>
-                    </div>
-                  </div>
-                  <span className="text-[10px] bg-purple-500/20 text-purple-300 font-bold px-2 py-0.5 rounded-full border border-purple-500/30">
-                    {t('profileDrawer.checkin')}
+                    {t('profileDrawer.active', 'ATTIVA')}
                   </span>
                 </button>
 
@@ -496,18 +430,18 @@ const UserProfileDrawer: React.FC<{ onLogout?: () => void }> = ({ onLogout }) =>
                       </svg>
                     </div>
                     <div>
-                      <span className="font-medium block leading-tight">{t('profileDrawer.sailorProfilePhoto')}</span>
-                      <span className="text-[11px] text-slate-400">{t('profileDrawer.syncedDatabase')}</span>
+                      <span className="font-medium block leading-tight">{t('profileDrawer.sailorProfilePhoto', 'Anagrafica & Foto')}</span>
+                      <span className="text-[11px] text-slate-400">{t('profileDrawer.syncedDatabase', 'Sincronizzato DB')}</span>
                     </div>
                   </div>
-                  <span className="text-xs text-cyan-400 font-medium">{t('profileDrawer.modify')}</span>
+                  <span className="text-xs text-cyan-400 font-medium">{t('profileDrawer.modify', 'Modifica')}</span>
                 </button>
               </div>
 
               {/* Personalizzazione Tema */}
               <div className="p-2 space-y-0.5">
                 <span className={`px-3 pt-2 pb-1 text-[11px] font-bold uppercase tracking-wider block ${isDark ? 'text-slate-400' : 'text-slate-400'}`}>
-                  {t('profileDrawer.menuCustomization')}
+                  {t('profileDrawer.menuCustomization', 'Personalizzazione')}
                 </span>
 
                 <div className={`flex items-center justify-between px-3 py-2 text-sm ${isDark ? 'text-slate-300' : 'text-slate-700'}`}>
@@ -521,7 +455,7 @@ const UserProfileDrawer: React.FC<{ onLogout?: () => void }> = ({ onLogout }) =>
                         <path strokeLinecap="round" strokeLinejoin="round" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z" />
                       </svg>
                     )}
-                    <span>{t('profileDrawer.menuTheme', { theme: isDark ? t('profileDrawer.dark') : t('profileDrawer.light') })}</span>
+                    <span>{t('profileDrawer.menuTheme', { theme: isDark ? t('profileDrawer.dark', 'Scuro') : t('profileDrawer.light', 'Chiaro') })}</span>
                   </div>
 
                   <button
@@ -560,7 +494,7 @@ const UserProfileDrawer: React.FC<{ onLogout?: () => void }> = ({ onLogout }) =>
         )}
       </div>
 
-      {/* MODAL PASSAPORTO & CREDENZIALI CENTRATO */}
+      {/* MODAL PASSAPORTO CENTRATO */}
       {isModalOpen &&
         createPortal(
           <div className="fixed inset-0 z-[99999] flex items-center justify-center p-4 bg-black/80 backdrop-blur-md animate-in fade-in duration-200">
@@ -584,8 +518,8 @@ const UserProfileDrawer: React.FC<{ onLogout?: () => void }> = ({ onLogout }) =>
                     </svg>
                   </div>
                   <div>
-                    <h2 className="text-base font-bold text-white leading-snug">{t('profileDrawer.competitorPassport')}</h2>
-                    <p className="text-xs text-slate-400">{t('profileDrawer.italianSailingFederation')}</p>
+                    <h2 className="text-base font-bold text-white leading-snug">{t('profileDrawer.competitorPassport', 'Passaporto del Concorrente')}</h2>
+                    <p className="text-xs text-slate-400">{t('profileDrawer.italianSailingFederation', 'Italian Sailing Federation & Onboard Identity')}</p>
                   </div>
                 </div>
 
@@ -599,7 +533,7 @@ const UserProfileDrawer: React.FC<{ onLogout?: () => void }> = ({ onLogout }) =>
                 </button>
               </div>
 
-              {/* Tab Switcher con le 3 Schede */}
+              {/* Tab Switcher (solo 2 schede) */}
               <div className="flex px-6 pt-3 gap-2 bg-slate-900/40 border-b border-slate-800/80 overflow-x-auto">
                 <button
                   onClick={() => setActiveTab('tessera')}
@@ -609,17 +543,7 @@ const UserProfileDrawer: React.FC<{ onLogout?: () => void }> = ({ onLogout }) =>
                       : 'border-transparent text-slate-400 hover:text-slate-200'
                   }`}
                 >
-                  {t('profileDrawer.fivCardTab')}
-                </button>
-                <button
-                  onClick={() => setActiveTab('credenziali')}
-                  className={`pb-3 px-3 text-xs font-semibold uppercase tracking-wider transition-all border-b-2 whitespace-nowrap ${
-                    activeTab === 'credenziali'
-                      ? 'border-purple-400 text-purple-300'
-                      : 'border-transparent text-slate-400 hover:text-slate-200'
-                  }`}
-                >
-                  {t('profileDrawer.checkinCredentialsTab')}
+                  {t('profileDrawer.fivCardTab', 'Tessera FIV')}
                 </button>
                 <button
                   onClick={() => setActiveTab('anagrafica')}
@@ -629,11 +553,11 @@ const UserProfileDrawer: React.FC<{ onLogout?: () => void }> = ({ onLogout }) =>
                       : 'border-transparent text-slate-400 hover:text-slate-200'
                   }`}
                 >
-                  {t('profileDrawer.profilePhotoTab')}
+                  {t('profileDrawer.profilePhotoTab', 'Anagrafica & Foto')}
                 </button>
               </div>
 
-              {/* Contenuto Dinamico del Modal */}
+              {/* Contenuto del Modal */}
               <div className="p-6 space-y-5 max-h-[75vh] overflow-y-auto">
                 {/* SCHEDA 1: TESSERA FIV */}
                 {activeTab === 'tessera' && (
@@ -648,9 +572,9 @@ const UserProfileDrawer: React.FC<{ onLogout?: () => void }> = ({ onLogout }) =>
                       <div className="flex items-start justify-between relative z-10">
                         <div>
                           <span className="text-[10px] font-bold uppercase tracking-widest text-cyan-300">
-                            {t('profileDrawer.italianSailingFederationLabel')}
+                            {t('profileDrawer.italianSailingFederationLabel', 'Federazione Italiana Vela')}
                           </span>
-                          <h4 className="text-lg font-extrabold tracking-wide text-white mt-0.5">{t('profileDrawer.athleteCard')}</h4>
+                          <h4 className="text-lg font-extrabold tracking-wide text-white mt-0.5">{t('profileDrawer.athleteCard', 'Tessera Atleta Ufficiale')}</h4>
                         </div>
                         <div className="w-9 h-7 rounded-md bg-amber-400/20 border border-amber-300/40 flex items-center justify-center">
                           <div className="w-5 h-4 border border-amber-300/40 rounded-sm grid grid-cols-2 gap-0.5 p-0.5">
@@ -662,7 +586,7 @@ const UserProfileDrawer: React.FC<{ onLogout?: () => void }> = ({ onLogout }) =>
 
                       <div className="my-5 relative z-10">
                         <span className="text-[10px] uppercase tracking-wider text-slate-400 block mb-1">
-                          {t('profileDrawer.federationLicenseNumber')}
+                          {t('profileDrawer.federationLicenseNumber', 'Numero Tessera FIV')}
                         </span>
                         <div className="flex items-center gap-3">
                           <span className="text-2xl font-mono font-black tracking-widest text-cyan-200">
@@ -673,14 +597,14 @@ const UserProfileDrawer: React.FC<{ onLogout?: () => void }> = ({ onLogout }) =>
 
                       <div className="flex items-end justify-between pt-2 border-t border-white/10 relative z-10">
                         <div>
-                          <span className="text-[9px] uppercase tracking-wider text-slate-400 block">{t('profileDrawer.holder')}</span>
+                          <span className="text-[9px] uppercase tracking-wider text-slate-400 block">{t('profileDrawer.holder', 'Titolare')}</span>
                           <span className="text-sm font-bold text-white">{displayName}</span>
                         </div>
                         <div className="text-right">
-                          <span className="text-[9px] uppercase tracking-wider text-slate-400 block">{t('profileDrawer.status')}</span>
+                          <span className="text-[9px] uppercase tracking-wider text-slate-400 block">{t('profileDrawer.status', 'Stato')}</span>
                           <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">
                             <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
-                            {t('profileDrawer.agonistica')}
+                            {t('profileDrawer.agonistica', 'AGONISTICA ATTIVA')}
                           </span>
                         </div>
                       </div>
@@ -695,11 +619,11 @@ const UserProfileDrawer: React.FC<{ onLogout?: () => void }> = ({ onLogout }) =>
                         </div>
                         <div>
                           <span className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider block">
-                            {t('profileDrawer.medicalSportsVisit')}
+                            {t('profileDrawer.medicalSportsVisit', 'Visita Medico-Sportiva')}
                           </span>
-                          <p className="text-sm font-bold text-white mt-0.5">{t('profileDrawer.agonisticEligibilityB1')}</p>
+                          <p className="text-sm font-bold text-white mt-0.5">{t('profileDrawer.agonisticEligibilityB1', 'Idoneità Agonistica B1')}</p>
                           <span className="inline-block mt-1 text-xs text-emerald-400 font-medium">
-                            {t('profileDrawer.expirationDecember312026')}
+                            {t('profileDrawer.expirationDecember312026', 'Scadenza: 31 Dicembre 2026')}
                           </span>
                         </div>
                       </div>
@@ -712,11 +636,11 @@ const UserProfileDrawer: React.FC<{ onLogout?: () => void }> = ({ onLogout }) =>
                         </div>
                         <div>
                           <span className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider block">
-                            {t('profileDrawer.insuranceCoverage')}
+                            {t('profileDrawer.insuranceCoverage', 'Copertura Assicurativa')}
                           </span>
-                          <p className="text-sm font-bold text-white mt-0.5">{t('profileDrawer.regataRCInsurance')}</p>
+                          <p className="text-sm font-bold text-white mt-0.5">{t('profileDrawer.regataRCInsurance', 'RC Regata & Infortuni')}</p>
                           <span className="inline-block mt-1 text-xs text-cyan-400 font-medium">
-                            {t('profileDrawer.worldSailingDeductibleOK')}
+                            {t('profileDrawer.worldSailingDeductibleOK', 'Conforme World Sailing')}
                           </span>
                         </div>
                       </div>
@@ -724,137 +648,7 @@ const UserProfileDrawer: React.FC<{ onLogout?: () => void }> = ({ onLogout }) =>
                   </>
                 )}
 
-                {/* SCHEDA 2: CHECK-IN & RECUPERO CREDENZIALI (NUOVA) */}
-                {activeTab === 'credenziali' && (
-                  <div className="space-y-4 animate-in fade-in duration-200">
-                    {/* BOX QR CODE & ACCREDITAMENTO AL BANDO */}
-                    <div className="p-5 rounded-2xl bg-gradient-to-br from-slate-900 to-slate-950 border border-purple-500/30 shadow-lg flex flex-col sm:flex-row items-center gap-5">
-                      {/* Generatore SVG QR Code Simulato con pattern nautico */}
-                      <div className="relative p-2.5 bg-white rounded-2xl shadow-md flex-shrink-0 flex items-center justify-center">
-                        <svg className="w-28 h-28 text-slate-900" viewBox="0 0 100 100" fill="currentColor">
-                          {/* Corner Markers */}
-                          <path d="M5,5 h30 v30 h-30 z M10,10 v20 h20 v-20 z M15,15 h10 v10 h-10 z" />
-                          <path d="M65,5 h30 v30 h-30 z M70,10 v20 h20 v-20 z M75,15 h10 v10 h-10 z" />
-                          <path d="M5,65 h30 v30 h-30 z M10,70 v20 h20 v-20 z M15,75 h10 v10 h-10 z" />
-                          {/* Data Matrix Elements */}
-                          <rect x="42" y="10" width="8" height="8" />
-                          <rect x="52" y="18" width="6" height="6" />
-                          <rect x="42" y="28" width="8" height="8" />
-                          <rect x="10" y="42" width="8" height="8" />
-                          <rect x="22" y="48" width="6" height="6" />
-                          <rect x="44" y="44" width="12" height="12" />
-                          <rect x="65" y="45" width="8" height="6" />
-                          <rect x="80" y="42" width="10" height="8" />
-                          <rect x="45" y="65" width="10" height="8" />
-                          <rect x="65" y="65" width="8" height="8" />
-                          <rect x="80" y="70" width="12" height="6" />
-                          <rect x="42" y="80" width="8" height="10" />
-                          <rect x="68" y="82" width="12" height="8" />
-                        </svg>
-                        <span className="absolute bottom-1 text-[8px] font-black uppercase text-slate-500 tracking-tighter">
-                          {t('profileDrawer.fivCheckin')}
-                        </span>
-                      </div>
-
-                      <div className="flex-1 text-center sm:text-left">
-                        <div className="flex items-center justify-center sm:justify-start gap-2">
-                          <span className="text-[10px] font-bold uppercase tracking-widest text-purple-400 bg-purple-500/10 px-2 py-0.5 rounded-full border border-purple-500/20">
-                            {t('profileDrawer.officialCheckin')}
-                          </span>
-                          <span className="text-xs text-emerald-400 font-semibold flex items-center gap-1">
-                            <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-ping" />
-                            {t('profileDrawer.readyForTheOffice')}
-                          </span>
-                        </div>
-                        <h4 className="text-base font-bold text-white mt-1">{t('profileDrawer.quickAccreditationBadge')}</h4>
-                        <p className="text-xs text-slate-400 mt-1">
-                          {t('profileDrawer.qrCodeDescription')}
-                        </p>
-
-                        <div className="flex items-center justify-center sm:justify-start gap-3 mt-3">
-                          <div className="px-3 py-1.5 rounded-xl bg-slate-800 border border-slate-700 font-mono text-xs font-bold text-purple-300">
-                            PIN: {checkinPin}
-                          </div>
-                          <button
-                            type="button"
-                            onClick={() => {
-                              navigator.clipboard.writeText(checkinPin);
-                              setCopiedCode(true);
-                              setTimeout(() => setCopiedCode(false), 2000);
-                            }}
-                            className="text-xs text-slate-300 hover:text-white underline underline-offset-4"
-                          >
-                            {copiedCode ? t('profileDrawer.copied') : t('profileDrawer.copyPin')}
-                          </button>
-                        </div>
-                      </div>
-                    </div>
-
-                    {/* AZIONI DI RECUPERO E DEVICE DI BORDO */}
-                    <div className="p-4 rounded-2xl bg-slate-900/90 border border-slate-800 space-y-3">
-                      <h4 className="text-xs font-bold uppercase tracking-wider text-slate-300 flex items-center gap-2">
-                        <svg className="w-4 h-4 text-cyan-400" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24">
-                          <path strokeLinecap="round" strokeLinejoin="round" d="M12 18h.01M8 21h8a2 2 0 002-2V5a2 2 0 00-2-2H8a2 2 0 00-2 2v14a2 2 0 002 2z" />
-                        </svg>
-                        {t('profileDrawer.tabletAccessRecovery')}
-                      </h4>
-                      <p className="text-xs text-slate-400">
-                        {t('profileDrawer.authenticateTabletDescription')}
-                      </p>
-
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1">
-                        {/* Invio Link Reset Email */}
-                        <button
-                          type="button"
-                          onClick={handleSendResetEmail}
-                          className="flex items-center justify-center gap-2 px-3.5 py-2.5 rounded-xl bg-purple-600/20 hover:bg-purple-600/30 text-purple-200 border border-purple-500/30 text-xs font-semibold transition-all text-left"
-                        >
-                          <svg className="w-4 h-4 flex-shrink-0" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24">
-                            <path strokeLinecap="round" strokeLinejoin="round" d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" />
-                          </svg>
-                          <span>{resetEmailSent ? t('profileDrawer.linkSentToEmail') : t('profileDrawer.sendResetLinkToEmail')}</span>
-                        </button>
-
-                        {/* Download Pass Digitale */}
-                        <button
-                          type="button"
-                          onClick={handleDownloadPass}
-                          className="flex items-center justify-center gap-2 px-3.5 py-2.5 rounded-xl bg-cyan-600/20 hover:bg-cyan-600/30 text-cyan-200 border border-cyan-500/30 text-xs font-semibold transition-all text-left"
-                        >
-                          <svg className="w-4 h-4 flex-shrink-0" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24">
-                            <path strokeLinecap="round" strokeLinejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
-                          </svg>
-                          <span>{t('profileDrawer.downloadCompetitorPass')}</span>
-                        </button>
-                      </div>
-                    </div>
-
-                    {/* TOKEN DI AUTENTICAZIONE RAPIDA */}
-                    <div className="p-4 rounded-2xl bg-slate-900/90 border border-slate-800 flex items-center justify-between">
-                      <div className="min-w-0 flex-1 pr-3">
-                        <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">
-                          {t('profileDrawer.onboardToken')}
-                        </span>
-                        <p className="text-xs font-mono text-slate-300 truncate mt-0.5">
-                          {`REG-${(userData.fivNumber || '883920').replace(/[^0-9]/g, '')}-AUTH-X9`}
-                        </p>
-                      </div>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          navigator.clipboard.writeText(`REG-${(userData.fivNumber || '883920').replace(/[^0-9]/g, '')}-AUTH-X9`);
-                          setCopiedToken(true);
-                          setTimeout(() => setCopiedToken(false), 2000);
-                        }}
-                        className="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs text-cyan-300 border border-slate-700 transition-colors shrink-0"
-                      >
-                        {copiedToken ? t('profileDrawer.copied') : t('profileDrawer.copyToken')}
-                      </button>
-                    </div>
-                  </div>
-                )}
-
-                {/* SCHEDA 3: ANAGRAFICA & FOTO PROFILO */}
+                {/* SCHEDA 2: ANAGRAFICA & FOTO PROFILO */}
                 {activeTab === 'anagrafica' && (
                   <div className="space-y-4">
                     <div className="p-5 rounded-2xl bg-slate-900/90 border border-slate-800 flex flex-col sm:flex-row items-center gap-5">
@@ -871,7 +665,7 @@ const UserProfileDrawer: React.FC<{ onLogout?: () => void }> = ({ onLogout }) =>
                           type="button"
                           onClick={() => fileInputRef.current?.click()}
                           className="absolute -bottom-2 -right-2 p-2 rounded-xl bg-cyan-600 hover:bg-cyan-500 text-white shadow-lg transition-transform hover:scale-110 border border-slate-900"
-                          title="Carica foto nel database"
+                          title={t('profileDrawer.uploadPhotoDB', 'Carica foto nel database')}
                         >
                           <svg className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24">
                             <path strokeLinecap="round" strokeLinejoin="round" d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z" />
@@ -881,9 +675,9 @@ const UserProfileDrawer: React.FC<{ onLogout?: () => void }> = ({ onLogout }) =>
                       </div>
 
                       <div className="flex-1 text-center sm:text-left">
-                        <h4 className="text-sm font-bold text-white">{t('profileDrawer.synchronizedProfilePhoto')}</h4>
+                        <h4 className="text-sm font-bold text-white">{t('profileDrawer.synchronizedProfilePhoto', 'Foto Profilo Sincronizzata')}</h4>
                         <p className="text-xs text-slate-400 mt-1">
-                          {t('profileDrawer.imageStoredInPostgreSQLDatabase')}
+                          {t('profileDrawer.imageStoredInPostgreSQLDatabase', 'Immagine salvata in modo sicuro nel Database PostgreSQL')}
                         </p>
                         
                         <div className="flex flex-wrap items-center justify-center sm:justify-start gap-2 mt-3">
@@ -892,7 +686,7 @@ const UserProfileDrawer: React.FC<{ onLogout?: () => void }> = ({ onLogout }) =>
                             onClick={() => fileInputRef.current?.click()}
                             className="px-3.5 py-1.5 rounded-xl bg-cyan-600 hover:bg-cyan-500 text-white text-xs font-semibold transition-all shadow-md"
                           >
-                            {t('profileDrawer.uploadNewPhoto')}
+                            {t('profileDrawer.uploadNewPhoto', 'Carica Nuova Foto')}
                           </button>
                         </div>
                       </div>
@@ -901,11 +695,15 @@ const UserProfileDrawer: React.FC<{ onLogout?: () => void }> = ({ onLogout }) =>
                     <div className="p-4 rounded-2xl bg-slate-900/90 border border-slate-800 flex items-center justify-between">
                       <div>
                         <span className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider block">
-                          {t('profileDrawer.fullNameDatabase')}
+                          {t('profileDrawer.fullNameDatabase', 'Nome Completo Registrato')}
                         </span>
                         <p className="text-base font-bold text-white mt-0.5">{displayName}</p>
                       </div>
-                      <span className="text-[11px] font-bold px-2.5 py-1 rounded-lg bg-cyan-500/10 text-cyan-300 border border-cyan-500/20 uppercase">
+                      <span className={`text-[11px] font-bold px-2.5 py-1 rounded-lg uppercase ${
+                        displayRole === 'ADMIN'
+                          ? 'bg-amber-500/10 text-amber-300 border border-amber-500/20'
+                          : 'bg-cyan-500/10 text-cyan-300 border border-cyan-500/20'
+                      }`}>
                         {displayRole}
                       </span>
                     </div>
@@ -913,18 +711,19 @@ const UserProfileDrawer: React.FC<{ onLogout?: () => void }> = ({ onLogout }) =>
                     <div className="p-4 rounded-2xl bg-slate-900/90 border border-slate-800 flex items-center justify-between">
                       <div>
                         <span className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider block">
-                          {t('profileDrawer.officialEmail')}
+                          {t('profileDrawer.officialEmail', 'Indirizzo Email Ufficiale')}
                         </span>
                         <p className="text-sm font-mono text-slate-200 mt-0.5">{displayEmail}</p>
                       </div>
                       <button
                         onClick={() => {
                           navigator.clipboard.writeText(displayEmail);
-                          alert(t('profileDrawer.copiedEmail'));
+                          setCopiedEmail(true);
+                          setTimeout(() => setCopiedEmail(false), 2000);
                         }}
                         className="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs text-slate-300 transition-colors"
                       >
-                        {t('profileDrawer.copy')}
+                        {copiedEmail ? t('profileDrawer.copied', 'Copiato! ✓') : t('profileDrawer.copy', 'Copia')}
                       </button>
                     </div>
                   </div>
@@ -934,13 +733,13 @@ const UserProfileDrawer: React.FC<{ onLogout?: () => void }> = ({ onLogout }) =>
               {/* Footer Modal */}
               <div className="p-4 px-6 bg-slate-900/90 border-t border-slate-800 flex items-center justify-between">
                 <span className="text-[11px] text-slate-500">
-                  {t('profileDrawer.worldSailingFIVeIDAS')}
+                  {t('profileDrawer.worldSailingFIVeIDAS', 'World Sailing & FIV eIDAS Standard')}
                 </span>
                 <button
                   onClick={() => setIsModalOpen(false)}
                   className="px-6 py-2.5 rounded-xl bg-cyan-600 hover:bg-cyan-500 text-white text-xs font-bold transition-all shadow-lg hover:shadow-cyan-500/25"
                 >
-                  {t('profileDrawer.close')}
+                  {t('profileDrawer.close', 'Chiudi')}
                 </button>
               </div>
             </div>

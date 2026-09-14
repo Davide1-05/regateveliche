@@ -13,6 +13,7 @@ interface Club {
   address: string | null
   city: string | null
   postal_code: string | null
+  country?: string | null
   certification_level: string
   created_at: string
 }
@@ -27,6 +28,33 @@ interface ClubMember {
 
 const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:8000'
 
+// Elenco completo di tutte le nazioni del mondo
+const WORLD_COUNTRIES = [
+  "Afghanistan", "Albania", "Algeria", "Andorra", "Angola", "Antigua e Barbuda", "Arabia Saudita", "Argentina", "Armenia", "Australia", "Austria", "Azerbaigian",
+  "Bahamas", "Bahrein", "Bangladesh", "Barbados", "Belgio", "Belize", "Benin", "Bhutan", "Bielorussia", "Bolivia", "Bosnia ed Erzegovina", "Botswana", "Brasile", "Brunei", "Bulgaria", "Burkina Faso", "Burundi",
+  "Cambogia", "Camerun", "Canada", "Capo Verde", "Ciad", "Cile", "Cina", "Cipro", "Colombia", "Comore", "Corea del Nord", "Corea del Sud", "Costa d'Avorio", "Costa Rica", "Croazia", "Cuba",
+  "Danimarca", "Dominica",
+  "Ecuador", "Egitto", "El Salvador", "Emirati Arabi Uniti", "Eritrea", "Estonia", "Etiopia",
+  "Figi", "Filippine", "Finlandia", "Francia",
+  "Gabon", "Gambia", "Georgia", "Germania", "Ghana", "Giamaica", "Giappone", "Gibuti", "Giordania", "Grecia", "Grenada", "Guatemala", "Guinea", "Guinea-Bissau", "Guinea Equatoriale", "Guyana",
+  "Haiti", "Honduras",
+  "India", "Indonesia", "Iran", "Iraq", "Irlanda", "Islanda", "Isole Marshall", "Isole Salomone", "Israele", "Italia",
+  "Kazakistan", "Kenya", "Kirghizistan", "Kiribati", "Kuwait",
+  "Laos", "Lesotho", "Lettonia", "Libano", "Liberia", "Libia", "Liechtenstein", "Lituania", "Lussemburgo",
+  "Macedonia del Nord", "Madagascar", "Malawi", "Malesia", "Maldive", "Mali", "Malta", "Marocco", "Mauritania", "Mauritius", "Messico", "Micronesia", "Moldavia", "Monaco", "Mongolia", "Montenegro", "Mozambico", "Myanmar",
+  "Namibia", "Nauru", "Nepal", "Nicaragua", "Niger", "Nigeria", "Norvegia", "Nuova Zelanda",
+  "Oman",
+  "Paesi Bassi", "Pakistan", "Palau", "Panama", "Papua Nuova Guinea", "Paraguay", "Perù", "Polonia", "Portogallo",
+  "Qatar",
+  "Regno Unito", "Repubblica Ceca", "Repubblica Centrafricana", "Repubblica del Congo", "Repubblica Democratica del Congo", "Repubblica Dominicana", "Romania", "Ruanda", "Russia",
+  "Saint Kitts e Nevis", "Saint Lucia", "Saint Vincent e Grenadine", "Samoa", "San Marino", "Sao Tomé e Principe", "Senegal", "Serbia", "Seychelles", "Sierra Leone", "Singapore", "Siria", "Slovacchia", "Slovenia", "Somalia", "Spagna", "Sri Lanka", "Stati Uniti", "Sudafrica", "Sudan", "Sudan del Sud", "Suriname", "Svezia", "Svizzera",
+  "Tagikistan", "Taiwan", "Tanzania", "Thailandia", "Timor Est", "Togo", "Tonga", "Trinidad e Tobago", "Tunisia", "Turchia", "Turkmenistan", "Tuvalu",
+  "Ucraina", "Uganda", "Ungheria", "Uruguay", "Uzbekistan",
+  "Vanuatu", "Vaticano", "Venezuela", "Vietnam",
+  "Yemen",
+  "Zambia", "Zimbabwe"
+]
+
 const emptyForm = {
   name: '',
   federation_code: '',
@@ -35,6 +63,7 @@ const emptyForm = {
   address: '',
   city: '',
   postal_code: '',
+  country: '',
   certification_level: 'bronze',
 }
 
@@ -50,6 +79,7 @@ export function ClubsPage() {
   const [loading, setLoading] = useState(true)
   const [searchQuery, setSearchQuery] = useState('')
   const [certificationFilter, setCertificationFilter] = useState<string>('all')
+  const [countryFilter, setCountryFilter] = useState<string>('all')
   const [showCreateModal, setShowCreateModal] = useState(false)
   const [editingClub, setEditingClub] = useState<Club | null>(null)
   const [selectedClubId, setSelectedClubId] = useState<string | null>(null)
@@ -68,7 +98,10 @@ export function ClubsPage() {
     if (searchQuery) {
       const q = searchQuery.toLowerCase()
       filtered = filtered.filter(
-        c => c.name.toLowerCase().includes(q) || c.email.toLowerCase().includes(q)
+        c =>
+          c.name.toLowerCase().includes(q) ||
+          c.email.toLowerCase().includes(q) ||
+          (c.country && c.country.toLowerCase().includes(q))
       )
     }
 
@@ -76,8 +109,14 @@ export function ClubsPage() {
       filtered = filtered.filter(c => c.certification_level === certificationFilter)
     }
 
+    if (countryFilter !== 'all') {
+      filtered = filtered.filter(
+        c => (c.country || '').toLowerCase() === countryFilter.toLowerCase()
+      )
+    }
+
     setFilteredClubs(filtered)
-  }, [clubs, searchQuery, certificationFilter])
+  }, [clubs, searchQuery, certificationFilter, countryFilter])
 
   const fetchClubs = async () => {
     try {
@@ -172,6 +211,7 @@ export function ClubsPage() {
       address: club.address || '',
       city: club.city || '',
       postal_code: club.postal_code || '',
+      country: club.country || '',
       certification_level: club.certification_level || 'bronze',
     })
   }
@@ -245,6 +285,20 @@ export function ClubsPage() {
               <option value="platinum">{t('clubsPage.platinum')}</option>
             </select>
 
+            {/* Filtro Dropdown per Nazione */}
+            <select
+              value={countryFilter}
+              onChange={(e) => setCountryFilter(e.target.value)}
+              className="px-3 py-1.5 border border-white/20 bg-white/10 rounded-lg text-sm focus:ring-2 focus:ring-cyan-400 text-blue-100 outline-none cursor-pointer [&>option]:bg-slate-800 [&>option]:text-white"
+            >
+              <option value="all">{t('clubsPage.allCountries', 'Tutte le Nazioni')}</option>
+              {WORLD_COUNTRIES.map((country) => (
+                <option key={country} value={country}>
+                  {country}
+                </option>
+              ))}
+            </select>
+
             {/* VISIBILE SOLO SE ADMIN */}
             {isAdmin && (
               <button
@@ -279,7 +333,12 @@ export function ClubsPage() {
 
                   <div className="space-y-2 text-sm text-blue-200 mb-4">
                     {club.phone && <p>📞 {club.phone}</p>}
-                    {club.city && <p>📍 {club.city}, {club.postal_code}</p>}
+                    {(club.city || club.country) && (
+                      <p>
+                        📍 {club.city}{club.postal_code ? `, ${club.postal_code}` : ''}
+                        {club.country ? ` (${club.country})` : ''}
+                      </p>
+                    )}
                     {club.federation_code && <p>🏳️ Federation: {club.federation_code}</p>}
                   </div>
                 </div>
@@ -350,6 +409,21 @@ export function ClubsPage() {
               <input type="text" autoComplete="off" placeholder={t('clubsPage.address')} value={formData.address} onChange={(e) => setFormData({ ...formData, address: e.target.value })} className="w-full px-3 py-2 bg-slate-700 border border-slate-600 rounded-lg text-white focus:ring-2 focus:ring-cyan-400 text-sm outline-none" />
               <input type="text" autoComplete="off" placeholder={t('clubsPage.city')} value={formData.city} onChange={(e) => setFormData({ ...formData, city: e.target.value })} className="w-full px-3 py-2 bg-slate-700 border border-slate-600 rounded-lg text-white focus:ring-2 focus:ring-cyan-400 text-sm outline-none" />
               <input type="text" autoComplete="off" placeholder={t('clubsPage.postalCode')} value={formData.postal_code} onChange={(e) => setFormData({ ...formData, postal_code: e.target.value })} className="w-full px-3 py-2 bg-slate-700 border border-slate-600 rounded-lg text-white focus:ring-2 focus:ring-cyan-400 text-sm outline-none" />
+              
+              {/* Select per Nazione */}
+              <select
+                value={formData.country}
+                onChange={(e) => setFormData({ ...formData, country: e.target.value })}
+                className="w-full px-3 py-2 bg-slate-700 border border-slate-600 rounded-lg text-white focus:ring-2 focus:ring-cyan-400 text-sm outline-none cursor-pointer [&>option]:bg-slate-800 [&>option]:text-white"
+              >
+                <option value="">{t('clubsPage.selectCountry', 'Seleziona Nazione')}</option>
+                {WORLD_COUNTRIES.map((c) => (
+                  <option key={c} value={c}>
+                    {c}
+                  </option>
+                ))}
+              </select>
+
               <select value={formData.certification_level} onChange={(e) => setFormData({ ...formData, certification_level: e.target.value })} className="w-full px-3 py-2 bg-slate-700 border border-slate-600 rounded-lg text-white focus:ring-2 focus:ring-cyan-400 text-sm outline-none cursor-pointer [&>option]:bg-slate-800 [&>option]:text-white">
                 <option value="bronze">{t('clubsPage.bronze')}</option>
                 <option value="silver">{t('clubsPage.silver')}</option>
@@ -380,6 +454,21 @@ export function ClubsPage() {
               <input type="text" autoComplete="off" placeholder={t('clubsPage.address')} value={formData.address} onChange={(e) => setFormData({ ...formData, address: e.target.value })} className="w-full px-3 py-2 bg-slate-700 border border-slate-600 rounded-lg text-white focus:ring-2 focus:ring-cyan-400 text-sm outline-none" />
               <input type="text" autoComplete="off" placeholder={t('clubsPage.city')} value={formData.city} onChange={(e) => setFormData({ ...formData, city: e.target.value })} className="w-full px-3 py-2 bg-slate-700 border border-slate-600 rounded-lg text-white focus:ring-2 focus:ring-cyan-400 text-sm outline-none" />
               <input type="text" autoComplete="off" placeholder={t('clubsPage.postalCode')} value={formData.postal_code} onChange={(e) => setFormData({ ...formData, postal_code: e.target.value })} className="w-full px-3 py-2 bg-slate-700 border border-slate-600 rounded-lg text-white focus:ring-2 focus:ring-cyan-400 text-sm outline-none" />
+              
+              {/* Select per Nazione */}
+              <select
+                value={formData.country}
+                onChange={(e) => setFormData({ ...formData, country: e.target.value })}
+                className="w-full px-3 py-2 bg-slate-700 border border-slate-600 rounded-lg text-white focus:ring-2 focus:ring-cyan-400 text-sm outline-none cursor-pointer [&>option]:bg-slate-800 [&>option]:text-white"
+              >
+                <option value="">{t('clubsPage.selectCountry', 'Seleziona Nazione')}</option>
+                {WORLD_COUNTRIES.map((c) => (
+                  <option key={c} value={c}>
+                    {c}
+                  </option>
+                ))}
+              </select>
+
               <select value={formData.certification_level} onChange={(e) => setFormData({ ...formData, certification_level: e.target.value })} className="w-full px-3 py-2 bg-slate-700 border border-slate-600 rounded-lg text-white focus:ring-2 focus:ring-cyan-400 text-sm outline-none cursor-pointer [&>option]:bg-slate-800 [&>option]:text-white">
                 <option value="bronze">{t('clubsPage.bronze')}</option>
                 <option value="silver">{t('clubsPage.silver')}</option>

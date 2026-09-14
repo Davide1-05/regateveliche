@@ -104,6 +104,7 @@ class Club(SQLModel, table=True):
     address: Optional[str] = Field(max_length=500)
     city: Optional[str] = Field(max_length=100)
     postal_code: Optional[str] = Field(max_length=20)
+    country: Optional[str] = Field(default=None, max_length=100)  # <-- AGGIUNGI QUESTA RIGA
     
     certification_level: str = Field(
         default="bronze",
