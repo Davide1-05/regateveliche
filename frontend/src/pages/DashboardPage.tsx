@@ -110,7 +110,7 @@ function DashboardPage() {
               )}
               <div className="flex items-center justify-between">
                 <div>
-                  <p className="text-blue-200 text-sm">{t('dashboard.registeredSailors')}</p>
+                  <p className="text-blue-200 text-sm">{t('dashboard.registeredBoats')}</p>
                   <p className="text-3xl font-bold text-white mt-1">
                     {stats?.registered_sailors ?? (isLoading ? '-' : '0')}
                   </p>
