@@ -2,7 +2,8 @@ import os
 import shutil
 import uuid
 import datetime
-from typing import List, Optional
+import traceback
+from typing import List, Optional, Dict, Any
 
 from fastapi import FastAPI, Depends, HTTPException, status, UploadFile, File
 from fastapi.middleware.cors import CORSMiddleware
@@ -107,6 +108,7 @@ class PaymentRequest(BaseModel):
     payment_method: str
     amount: float
     client_secret: str
+    registration_data: Optional[Dict[str, Any]] = None  # 👈 Dati della barca/equipaggio per la creazione post-pagamento
 
 class NotificationPreferenceUpdate(BaseModel):
     app_notifications_enabled: bool = True
@@ -118,6 +120,20 @@ class NotificationPreferenceUpdate(BaseModel):
 class ScoringRequest(BaseModel):
     race_id: uuid.UUID
     regatta_code: str
+
+class BoatFinishInput(BaseModel):
+    boat_id: Optional[str] = None
+    sail_number: str
+    boat_name: Optional[str] = None
+    skipper_name: Optional[str] = None
+    club_name: Optional[str] = None
+    elapsed_seconds: float
+
+class CalculateWRSRequest(BaseModel):
+    regatta_id: uuid.UUID
+    start_time: Optional[datetime.datetime] = None
+    marks: Optional[List[dict]] = None
+    finished_boats: List[BoatFinishInput]
 
 class MarkCreate(BaseModel):
     race_id: Optional[uuid.UUID] = None
@@ -418,7 +434,12 @@ def add_crew_member_to_registration(
     return new_crew
 
 @app.post("/payments")
-def process_payment(payment: PaymentRequest, current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+def process_payment(
+    payment: PaymentRequest, 
+    current_user: User = Depends(get_current_user), 
+    db: Session = Depends(get_db)
+):
+    # 1. Registra la transazione di pagamento
     transaction = PaymentTransaction(
         user_id=current_user.id,
         amount=payment.amount,
@@ -428,7 +449,58 @@ def process_payment(payment: PaymentRequest, current_user: User = Depends(get_cu
     )
     db.add(transaction)
     db.commit()
-    return {"status": "success", "transaction_id": transaction.id}
+    db.refresh(transaction)
+
+    created_registration_id = None
+
+    # 2. Se vengono passati i dati di registrazione, creiamo ufficialmente la barca e l'equipaggio
+    if payment.registration_data:
+        reg_data = payment.registration_data
+        regatta = db.exec(select(Regatta).where(Regatta.id == reg_data.get("regatta_id"))).first()
+        
+        if regatta:
+            new_reg = Registration(
+                regatta_id=regatta.id,
+                user_id=current_user.id,
+                boat_class=reg_data.get("boat_class"),
+                hull_number=reg_data.get("hull_number"),
+                sail_number=reg_data.get("sail_number"),
+                skipper_name=reg_data.get("skipper_name"),
+                crew_names=reg_data.get("crew_names"),
+                signature_hash=reg_data.get("signature_hash", "pendingsig"),
+                registration_fee=payment.amount,
+                payment_status="completed" if payment.amount > 0 or payment.payment_method in ["free", "cash_on_delivery"] else "pending",
+                status="confirmed"
+            )
+            db.add(new_reg)
+            db.commit()
+            db.refresh(new_reg)
+            created_registration_id = str(new_reg.id)
+
+            # Aggiunta membri equipaggio
+            crew_members = reg_data.get("crew_members", [])
+            for member in crew_members:
+                crew = CrewMember(
+                    registration_id=new_reg.id,
+                    full_name=member.get("name"),
+                    email=member.get("email"),
+                    phone=member.get("phone"),
+                    role=member.get("role", "crew"),
+                    status="confirmed"
+                )
+                db.add(crew)
+            db.commit()
+
+            # Associa la transazione alla registrazione
+            transaction.registration_id = new_reg.id
+            db.add(transaction)
+            db.commit()
+
+    return {
+        "status": "success", 
+        "transaction_id": str(transaction.id),
+        "registration_id": created_registration_id
+    }
 
 # ============================================================================
 # REGATTA ENDPOINTS
@@ -688,7 +760,7 @@ def get_ocs_status(
     return result
 
 # ============================================================================
-# SCORING MODULE
+# SCORING MODULE (MOD-SCORE & WRS)
 # ============================================================================
 
 @app.post("/scoring/calculate-results")
@@ -698,6 +770,38 @@ async def calculate_race_results(request: ScoringRequest, db: Session = Depends(
         results = await service.calculate_race_results(request.race_id, request.regatta_code)
         return {"status": "success", "results": results}
     except Exception as e:
+        traceback.print_exc()
+        raise HTTPException(status_code=500, detail=str(e))
+
+@app.post("/api/scoring/calculate-wrs")
+async def calculate_wrs(payload: CalculateWRSRequest, db: Session = Depends(get_db)):
+    """Endpoint invocato dal frontend React per il calcolo della classifica finale WRS."""
+    if not payload.finished_boats:
+        raise HTTPException(status_code=400, detail="Nessuna barca fornita per la classifica.")
+
+    service = ScoringService(db)
+    times_map = {b.sail_number: b.elapsed_seconds for b in payload.finished_boats}
+
+    custom_marks = None
+    if payload.marks and len(payload.marks) >= 2:
+        custom_marks = [
+            (m["latitude"], m["longitude"], m.get("mark_type", "mark"))
+            for m in payload.marks[1:-1]
+        ]
+
+    try:
+        leaderboard = await service.calculate_race_results(
+            regatta_id=payload.regatta_id,
+            boat_times=times_map,
+            custom_marks=custom_marks,
+            start_time=payload.start_time
+        )
+        return {"leaderboard": leaderboard}
+    except ValueError as e:
+        traceback.print_exc()
+        raise HTTPException(status_code=404, detail=str(e))
+    except Exception as e:
+        traceback.print_exc()
         raise HTTPException(status_code=500, detail=str(e))
 
 @app.get("/standings/{regatta_id}")

@@ -15,6 +15,7 @@ interface Regatta {
   latitude: number | null
   longitude: number | null
   scoring_class: string
+  entry_fee?: number // 👈 Quota di iscrizione dinamica
   status: string
   created_at: string
 }
@@ -78,6 +79,7 @@ const INITIAL_FORM_DATA = {
   latitude: '',
   longitude: '',
   scoring_class: 'ORC',
+  entry_fee: 0, // 👈 Valore iniziale della quota
   status: 'planning',
 }
 
@@ -140,7 +142,6 @@ export function RegattasPage() {
       filtered = filtered.filter(r => r.organizer_id === clubFilter)
     }
 
-    // Filtro per data di inizio DA
     if (startDateFrom) {
       filtered = filtered.filter(r => {
         const rDate = r.start_date.split('T')[0]
@@ -148,7 +149,6 @@ export function RegattasPage() {
       })
     }
 
-    // Filtro per data di inizio A
     if (startDateTo) {
       filtered = filtered.filter(r => {
         const rDate = r.start_date.split('T')[0]
@@ -228,6 +228,7 @@ export function RegattasPage() {
 
       if (parsedLat !== null && !isNaN(parsedLat)) payload.latitude = parsedLat
       if (parsedLon !== null && !isNaN(parsedLon)) payload.longitude = parsedLon
+      payload.entry_fee = parseFloat(String(formData.entry_fee)) || 0
 
       const response = await axios.post(`${API_BASE_URL}/regattas`, payload, {
         headers: { Authorization: `Bearer ${token}` },
@@ -257,6 +258,7 @@ export function RegattasPage() {
       const payload: any = { ...formData }
       if (formData.latitude) payload.latitude = parseFloat(formData.latitude)
       if (formData.longitude) payload.longitude = parseFloat(formData.longitude)
+      payload.entry_fee = parseFloat(String(formData.entry_fee)) || 0
 
       await axios.put(`${API_BASE_URL}/regattas/${editingRegatta.id}`, payload, {
         headers: { Authorization: `Bearer ${token}` },
@@ -293,6 +295,7 @@ export function RegattasPage() {
       latitude: regatta.latitude?.toString() || '',
       longitude: regatta.longitude?.toString() || '',
       scoring_class: regatta.scoring_class || 'ORC',
+      entry_fee: regatta.entry_fee ?? 0, // 👈 Carica la quota esistente
       status: regatta.status,
     })
   }
@@ -337,9 +340,6 @@ export function RegattasPage() {
       </div>
 
       <div className="relative z-10 container mx-auto px-4 max-w-7xl">
-        {/* ========================================================================= */}
-        {/* RACE COURSE MAP VIEW                                                      */}
-        {/* ========================================================================= */}
         {activeMapRegatta ? (
           <div className="mt-4">
             <div className="flex justify-between items-center mb-4">
@@ -352,17 +352,15 @@ export function RegattasPage() {
                 <p className="text-blue-200 mt-1">{t('regattasPage.regatta')}: {activeMapRegatta.name}</p>
               </div>
 
-              {/* PULSANTE UNIFORMATO AL TEMA: BIANCO TRASLUCIDO */}
               <button
                 type="button"
                 onClick={closeCourseMap}
                 className="px-4 py-2 bg-white/10 border border-white/20 rounded-lg text-sm text-white hover:bg-white/15 transition-colors flex items-center gap-1.5 shadow-sm"
               >
-                ← {t('regattasPage.backToRegattas', 'Torna alle Regate')}
+                {t('regattasPage.backToRegattas', 'Torna alle Regate')}
               </button>
             </div>
 
-            {/* Leaflet Map: readOnly è true per i velisti (sailor) */}
             <div className="h-[calc(100vh-340px)] min-h-[550px] rounded-xl overflow-hidden shadow-lg border border-white/20">
               <BuoyMapManager
                 regattaId={activeMapRegatta.id}
@@ -383,7 +381,6 @@ export function RegattasPage() {
               />
             </div>
 
-            {/* PULSANTE CENTRALE UNIFORMATO AL TEMA: CIANO PRIMARIO DEL SITO */}
             <div className="mt-8 mb-6 flex justify-center">
               <button
                 type="button"
@@ -395,9 +392,6 @@ export function RegattasPage() {
             </div>
           </div>
         ) : (
-          /* ========================================================================= */
-          /* MAIN REGATTAS LIST VIEW                                                   */
-          /* ========================================================================= */
           <div>
             <header className="mb-8 flex justify-between items-start">
               <div>
@@ -411,7 +405,7 @@ export function RegattasPage() {
               </Link>
             </header>
 
-            {/* FILTER BAR CON RICERCA E RANGE DATE */}
+            {/* FILTER BAR */}
             <div className="bg-white/10 backdrop-blur-sm rounded-xl shadow-sm border border-white/20 p-4 mb-6">
               <div className="flex flex-wrap gap-4 items-center">
                 <input
@@ -447,7 +441,6 @@ export function RegattasPage() {
                   ))}
                 </select>
 
-                {/* FILTRO RANGE DATA DI INIZIO */}
                 <div className="flex items-center gap-2">
                   <span className="text-xs text-blue-200">
                     {t('regattasPage.dateFrom', 'Inizio Da')}:
@@ -483,7 +476,6 @@ export function RegattasPage() {
                   </button>
                 )}
 
-                {/* VISIBILE SOLO SE ADMIN */}
                 {isAdmin && (
                   <button
                     onClick={handleOpenCreate}
@@ -510,15 +502,21 @@ export function RegattasPage() {
                         </span>
                       </div>
                       <p className="text-sm text-blue-300 mb-1">Code: {regatta.code}</p>
-                      <p className="text-xs text-cyan-300 mb-3 font-medium">
-                        🏆 {regatta.scoring_class || 'ORC'}
-                      </p>
+                      <div className="flex items-center justify-between mb-3">
+                        <p className="text-xs text-cyan-300 font-medium">
+                          🏆 {regatta.scoring_class || 'ORC'}
+                        </p>
+                        {regatta.entry_fee !== undefined && regatta.entry_fee > 0 && (
+                          <p className="text-xs text-emerald-300 font-semibold">
+                            💰 €{Number(regatta.entry_fee).toFixed(2)}
+                          </p>
+                        )}
+                      </div>
                       <p className="text-xs text-blue-200 mb-4">
                         📅 {new Date(regatta.start_date).toLocaleDateString()} - {new Date(regatta.end_date).toLocaleDateString()}
                       </p>
                     </div>
 
-                    {/* Card Action Buttons */}
                     <div className="space-y-2 pt-4 border-t border-white/10">
                       <div className="flex gap-2">
                         <button
@@ -551,10 +549,8 @@ export function RegattasPage() {
                           {t('regattasPage.courseMap')}
                         </button>
 
-                        {/* AZIONI RISERVATE ESCLUSIVAMENTE AD ADMIN */}
                         {isAdmin && (
                           <>
-                            {/* TASTO MODIFICA CON LO STESSO IDENTICO COLORE DI 'MAPPA PERCORSO' */}
                             <button
                               onClick={() => openEdit(regatta)}
                               className="px-3 py-1.5 bg-cyan-500/20 border border-cyan-400/30 text-cyan-300 hover:bg-cyan-500/30 rounded-lg text-xs transition-colors"
@@ -579,9 +575,7 @@ export function RegattasPage() {
           </div>
         )}
 
-        {/* ========================================================================= */}
-        {/* MODAL: EDIT REGATTA (SOLO SE ADMIN)                                       */}
-        {/* ========================================================================= */}
+        {/* MODAL: EDIT REGATTA */}
         {isAdmin && editingRegatta && (
           <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
             <div className="bg-slate-800 rounded-xl shadow-xl border border-slate-700 w-full max-w-lg p-6 overflow-y-auto" style={{ maxHeight: '90vh' }}>
@@ -646,6 +640,21 @@ export function RegattasPage() {
                     className="w-full px-3 py-2 bg-slate-700 border border-slate-600 rounded-lg text-white text-sm focus:ring-2 focus:ring-cyan-400 outline-none"
                   />
                 </div>
+                
+                {/* 📌 CAMPO QUOTA DI ISCRIZIONE */}
+                <div>
+                  <label className="block text-xs text-slate-300 mb-1">Quota di Iscrizione (€)</label>
+                  <input
+                    type="number"
+                    min="0"
+                    step="5.00"
+                    value={formData.entry_fee}
+                    onChange={(e) => setFormData({ ...formData, entry_fee: parseFloat(e.target.value) || 0 })}
+                    className="w-full px-3 py-2 bg-slate-700 border border-slate-600 rounded-lg text-white text-sm focus:ring-2 focus:ring-cyan-400 outline-none"
+                    placeholder="0.00"
+                  />
+                </div>
+
                 <select
                   value={formData.scoring_class}
                   onChange={(e) => setFormData({ ...formData, scoring_class: e.target.value })}
@@ -692,9 +701,7 @@ export function RegattasPage() {
           </div>
         )}
 
-        {/* ========================================================================= */}
-        {/* MODAL: CREATE REGATTA (SOLO SE ADMIN)                                     */}
-        {/* ========================================================================= */}
+        {/* MODAL: CREATE REGATTA */}
         {isAdmin && showCreateModal && (
           <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
             <div className="bg-slate-800 rounded-xl shadow-xl border border-slate-700 w-full max-w-lg p-6 overflow-y-auto" style={{ maxHeight: '90vh' }}>
@@ -757,6 +764,21 @@ export function RegattasPage() {
                     className="w-full px-3 py-2 bg-slate-700 border border-slate-600 rounded-lg text-white text-sm focus:ring-2 focus:ring-cyan-400 outline-none"
                   />
                 </div>
+
+                {/* 📌 CAMPO QUOTA DI ISCRIZIONE */}
+                <div>
+                  <label className="block text-xs text-slate-300 mb-1">Quota di Iscrizione (€)</label>
+                  <input
+                    type="number"
+                    min="0"
+                    step="5.00"
+                    value={formData.entry_fee}
+                    onChange={(e) => setFormData({ ...formData, entry_fee: parseFloat(e.target.value) || 0 })}
+                    className="w-full px-3 py-2 bg-slate-700 border border-slate-600 rounded-lg text-white text-sm focus:ring-2 focus:ring-cyan-400 outline-none"
+                    placeholder="0.00"
+                  />
+                </div>
+
                 <select
                   value={formData.scoring_class}
                   onChange={(e) => setFormData({ ...formData, scoring_class: e.target.value })}
@@ -803,13 +825,10 @@ export function RegattasPage() {
           </div>
         )}
 
-        {/* ========================================================================= */}
-        {/* MODAL: REGISTERED BOATS & CREWS VIEW                                      */}
-        {/* ========================================================================= */}
+        {/* MODAL: REGISTERED BOATS & CREWS VIEW */}
         {selectedRegattaForEntries && (
           <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
             <div className="bg-slate-800 rounded-xl shadow-xl border border-slate-700 w-full max-w-3xl overflow-hidden flex flex-col max-h-[85vh]">
-              {/* Modal Header */}
               <div className="p-5 border-b border-slate-700 flex justify-between items-center bg-slate-800">
                 <div>
                   <h2 className="text-xl font-bold text-white flex items-center gap-2">
@@ -825,7 +844,6 @@ export function RegattasPage() {
                 </button>
               </div>
 
-              {/* Modal Body */}
               <div className="p-6 overflow-y-auto flex-1 space-y-4">
                 {entriesLoading ? (
                   <div className="text-center py-12">
@@ -862,7 +880,6 @@ export function RegattasPage() {
                           </span>
                         </div>
 
-                        {/* Crew Members List */}
                         <div className="mt-4 pt-3 border-t border-slate-700">
                           <h4 className="text-xs font-semibold text-slate-300 uppercase tracking-wider mb-2.5">
                             {t('regattasPage.crewMembers')}: ({entry.crew_members.length})

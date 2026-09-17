@@ -252,6 +252,8 @@ class Regatta(SQLModel, table=True):
     
     scoring_class: str = Field(max_length=50)
     
+    entry_fee: float = Field(default=0.0)
+    
     status: str = Field(
         default="planning",
         max_length=20

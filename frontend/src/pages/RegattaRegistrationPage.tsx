@@ -19,6 +19,7 @@ interface Regatta {
   start_date: string
   end_date?: string
   scoring_class: string
+  entry_fee?: number // Quota di iscrizione dinamica
   status?: string
   club_id?: string | number
   organizer_id?: string | number
@@ -48,6 +49,23 @@ const ROLE_LIMITS: Record<CrewRole, number> = {
   trimmer: 4,
   bowman: 2,
   crew: Infinity,
+}
+
+// --- FUNZIONI DI SUPPORTO PER LA VALIDAZIONE DEL FORMATO ---
+const isValidEmail = (email: string) => {
+  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)
+}
+
+const isValidName = (name: string) => {
+  const trimmed = name.trim()
+  // Richiede almeno due parole (es. Nome e Cognome) e almeno 5 caratteri
+  return trimmed.length >= 5 && trimmed.includes(' ')
+}
+
+const isValidPhone = (phone: string) => {
+  if (!phone.trim()) return false
+  // Rimuove spazi e accetta prefissi internazionali opzionali seguiti da cifre
+  return /^[\+]?[(]?[0-9]{3}[)]?[-\s\.]?[0-9]{3}[-\s\.]?[0-9]{4,6}$/.test(phone.replace(/\s/g, ''))
 }
 
 export function RegattaRegistrationPage() {
@@ -83,7 +101,6 @@ export function RegattaRegistrationPage() {
   const [signatureAccepted, setSignatureAccepted] = useState(false)
   const [formErrors, setFormErrors] = useState<Record<string, string>>({})
 
-  // Helper dinamici per etichette tradotte dei ruoli
   const getRoleTag = (role: CrewRole): string => {
     switch (role) {
       case 'skipper': return t('crewRoles.skipper', 'Skipper')
@@ -108,7 +125,6 @@ export function RegattaRegistrationPage() {
     }
   }
 
-  // Conteggio dinamico dei ruoli a bordo
   const roleCounts: Record<CrewRole, number> = {
     skipper: crewMembers.filter(m => m.role === 'skipper').length,
     helm: crewMembers.filter(m => m.role === 'helm').length,
@@ -180,6 +196,24 @@ export function RegattaRegistrationPage() {
       return
     }
 
+    // 🔍 Controllo formato Nome Completo (Nome + Cognome)
+    if (!isValidName(newCrewMember.name)) {
+      setFormErrors(prev => ({ ...prev, newCrew: 'Inserisci nome e cognome validi per il membro dell\'equipaggio.' }))
+      return
+    }
+
+    // 🔍 Controllo formato Email valida
+    if (!isValidEmail(newCrewMember.email)) {
+      setFormErrors(prev => ({ ...prev, newCrew: 'Inserisci un indirizzo email valido (es. m.rossi@example.com).' }))
+      return
+    }
+
+    // 🔍 Controllo formato Telefono (se inserito)
+    if (newCrewMember.phone && newCrewMember.phone.trim() !== '' && !isValidPhone(newCrewMember.phone)) {
+      setFormErrors(prev => ({ ...prev, newCrew: 'Inserisci un numero di telefono valido.' }))
+      return
+    }
+
     const currentRole = newCrewMember.role
     const maxAllowed = ROLE_LIMITS[currentRole]
 
@@ -193,7 +227,6 @@ export function RegattaRegistrationPage() {
 
     setCrewMembers([...crewMembers, { ...newCrewMember }])
 
-    // Seleziona il prossimo ruolo valido disponibile
     let nextAvailableRole: CrewRole = 'crew'
     if (roleCounts.skipper === 0 && currentRole !== 'skipper') {
       nextAvailableRole = 'skipper'
@@ -230,8 +263,19 @@ export function RegattaRegistrationPage() {
       errors.crew = t('registrationPage.skipperRequired')
     }
 
-    if (!emergencyContact.name.trim()) errors.emergencyName = t('registrationPage.emergencyNameRequired')
-    if (!emergencyContact.phone.trim()) errors.emergencyPhone = t('registrationPage.emergencyPhoneRequired')
+    // 🔍 Validazione Contatto di Emergenza (Nome e Telefono con formato)
+    if (!emergencyContact.name.trim()) {
+      errors.emergencyName = t('registrationPage.emergencyNameRequired')
+    } else if (!isValidName(emergencyContact.name)) {
+      errors.emergencyName = 'Inserisci nome e cognome validi per il contatto di emergenza.'
+    }
+
+    if (!emergencyContact.phone.trim()) {
+      errors.emergencyPhone = t('registrationPage.emergencyPhoneRequired')
+    } else if (!isValidPhone(emergencyContact.phone)) {
+      errors.emergencyPhone = 'Inserisci un numero di telefono di emergenza valido.'
+    }
+
     if (!signatureAccepted) errors.signature = t('registrationPage.acceptTerms')
 
     setFormErrors(errors)
@@ -244,10 +288,11 @@ export function RegattaRegistrationPage() {
 
     try {
       setSubmitting(true)
-      const token = localStorage.getItem('access_token') || localStorage.getItem('token')
       const skipperMember = crewMembers.find(m => m.role === 'skipper')
+      const regattaFee = regatta?.entry_fee ?? 0
 
-      const payload = {
+      // Salviamo i dati temporaneamente in sessionStorage senza registrare sul DB
+      sessionStorage.setItem('pending_registration', JSON.stringify({
         regatta_id: regattaId,
         boat_class: boatDetails.classType,
         hull_number: boatDetails.hullId || null,
@@ -256,19 +301,15 @@ export function RegattaRegistrationPage() {
         crew_names: JSON.stringify(crewMembers.map(m => m.name)),
         crew_members: crewMembers,
         signature_hash: `sha256:${btoa(boatDetails.sailNumber + Date.now())}`,
-      }
+        registration_fee: regattaFee,
+        boat_name: boatDetails.boatName,
+      }))
 
-      await axios.post(`${API_BASE_URL}/registrations`, payload, {
-        headers: {
-          'Content-Type': 'application/json',
-          ...(token ? { Authorization: `Bearer ${token}` } : {})
-        }
-      })
-
-      navigate('/regattas')
+      // Reindirizziamo alla pagina di pagamento (dove avverrà l'effettiva registrazione)
+      navigate(`/payment/${regattaId}`)
     } catch (err: any) {
       console.error(err)
-      setError(err.response?.data?.detail || 'Error submitting registration')
+      setError('Errore durante la preparazione dell\'iscrizione')
     } finally {
       setSubmitting(false)
     }
@@ -327,6 +368,14 @@ export function RegattaRegistrationPage() {
               <span>
                 {t('registrationPage.starts')}: {new Date(regatta.start_date).toLocaleDateString()}
               </span>
+              {regatta.entry_fee !== undefined && regatta.entry_fee > 0 && (
+                <>
+                  <span>•</span>
+                  <span className="text-emerald-300 font-semibold">
+                    Quota: €{regatta.entry_fee.toFixed(2)}
+                  </span>
+                </>
+              )}
             </p>
           </div>
           <button
@@ -403,7 +452,7 @@ export function RegattaRegistrationPage() {
                   <option value="Libera">{t('scoringClass.libera', 'Classe Libera / Open')}</option>
                   <option value="Yardstick">{t('scoringClass.yardstick', 'Portsmouth Yardstick')}</option>
                   <option value="PHRF">{t('scoringClass.phrf', 'PHRF')}</option>
-                  <option value="Classic">{t('scoringClass.classic', 'Vele d\'Epoca (CIM)')}</option>
+                  <option value="Classic">{t('scoringClass.classic', "Vele d'Epoca (CIM)")}</option>
                 </select>
               </div>
             </div>
@@ -414,7 +463,6 @@ export function RegattaRegistrationPage() {
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-4">
               <h2 className="text-xl font-semibold text-white">👥 {t('registrationPage.crewMembers')} *</h2>
               
-              {/* Badge riassuntivi con nomi ruoli tradotti in italiano */}
               <div className="flex flex-wrap gap-1.5 text-[11px]">
                 <span className={`px-2 py-0.5 rounded border ${
                   roleCounts.skipper === 1 
@@ -444,7 +492,6 @@ export function RegattaRegistrationPage() {
               </p>
             )}
 
-            {/* Inserted Members List */}
             {crewMembers.length > 0 && (
               <div className="space-y-2 mb-4">
                 {crewMembers.map((member, index) => (
@@ -472,7 +519,6 @@ export function RegattaRegistrationPage() {
               </div>
             )}
 
-            {/* Add Member Form */}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 p-4 bg-white/5 rounded-xl border border-white/10">
               <input
                 type="text"
@@ -496,7 +542,6 @@ export function RegattaRegistrationPage() {
                 placeholder={t('registrationPage.phoneNumberOptional')}
               />
 
-              {/* Menu a tendina dei ruoli tradotto in italiano */}
               <select
                 value={newCrewMember.role}
                 onChange={(e) => setNewCrewMember(prev => ({ ...prev, role: e.target.value as CrewRole }))}
@@ -595,7 +640,7 @@ export function RegattaRegistrationPage() {
               disabled={submitting}
               className="px-6 py-2 bg-cyan-500 hover:bg-cyan-600 text-white rounded-lg text-sm font-medium transition-colors shadow-sm disabled:opacity-50"
             >
-              {submitting ? t('registrationPage.submitting') : t('registrationPage.completeRegistration')}
+              {submitting ? 'Elaborazione...' : 'Procedi al Pagamento'}
             </button>
           </div>
         </form>

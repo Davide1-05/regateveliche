@@ -149,7 +149,8 @@ function DashboardPage() {
 
           <section className="bg-white/10 backdrop-blur-sm rounded-xl shadow-sm border border-white/20 p-6 hover:bg-white/15 transition-colors">
             <h3 className="text-lg font-semibold text-white mb-4">{t('dashboard.quickActions')}</h3>
-            <div className={`grid gap-4 ${tacticalDashboardEnabled ? 'md:grid-cols-2' : 'md:grid-cols-3'}`}>
+            {/* 📌 Griglia modificata a 2 colonne (coppie di 2 sopra e 2 sotto) */}
+            <div className="grid md:grid-cols-2 gap-4">
               <Link to="/regattas" className="flex items-center gap-3 p-4 bg-white/5 border border-white/10 rounded-lg hover:bg-white/15 transition-colors group">
                 <span className="text-2xl group-hover:scale-110 transition-transform">➕</span>
                 <div>
