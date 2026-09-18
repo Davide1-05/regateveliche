@@ -341,6 +341,17 @@ def create_registration(
     if not regatta:
         raise HTTPException(status_code=404, detail="Regatta not found")
 
+    # 🛠️ Controllo limite massimo barche iscritte
+    existing_entries = db.exec(
+        select(Registration).where(Registration.regatta_id == reg.regatta_id)
+    ).all()
+
+    if regatta.max_boats is not None and len(existing_entries) >= regatta.max_boats:
+        raise HTTPException(
+            status_code=400, 
+            detail=f"Numero massimo di barche iscritte raggiunto ({regatta.max_boats}/{regatta.max_boats} max)."
+        )
+
     new_reg = Registration(
         regatta_id=reg.regatta_id,
         user_id=current_user.id,
@@ -370,6 +381,23 @@ def create_registration(
         db.commit()
 
     return new_reg
+
+@app.delete("/registrations/{registration_id}", status_code=status.HTTP_204_NO_CONTENT)
+def delete_registration(
+    registration_id: uuid.UUID, 
+    current_user: User = Depends(get_current_user), 
+    db: Session = Depends(get_db)
+):
+    if current_user.role not in ["admin", "club_manager", "race_official"]:
+        raise HTTPException(status_code=403, detail="Insufficient permissions")
+    
+    db_registration = db.exec(select(Registration).where(Registration.id == registration_id)).first()
+    if not db_registration:
+        raise HTTPException(status_code=404, detail="Iscrizione non trovata nel database")
+    
+    db.delete(db_registration)
+    db.commit()
+    return None
 
 @app.get("/registrations/regatta/{regatta_id}/entries")
 def get_regatta_entries(regatta_id: uuid.UUID, db: Session = Depends(get_db)):
@@ -439,7 +467,6 @@ def process_payment(
     current_user: User = Depends(get_current_user), 
     db: Session = Depends(get_db)
 ):
-    # 1. Registra la transazione di pagamento
     transaction = PaymentTransaction(
         user_id=current_user.id,
         amount=payment.amount,
@@ -453,12 +480,22 @@ def process_payment(
 
     created_registration_id = None
 
-    # 2. Se vengono passati i dati di registrazione, creiamo ufficialmente la barca e l'equipaggio
     if payment.registration_data:
         reg_data = payment.registration_data
         regatta = db.exec(select(Regatta).where(Regatta.id == reg_data.get("regatta_id"))).first()
         
         if regatta:
+            # Controllo limite massimo barche anche nei pagamenti
+            existing_entries = db.exec(
+                select(Registration).where(Registration.regatta_id == regatta.id)
+            ).all()
+
+            if regatta.max_boats is not None and len(existing_entries) >= regatta.max_boats:
+                raise HTTPException(
+                    status_code=400, 
+                    detail=f"Numero massimo di barche iscritte raggiunto ({regatta.max_boats}/{regatta.max_boats} max)."
+                )
+
             new_reg = Registration(
                 regatta_id=regatta.id,
                 user_id=current_user.id,
@@ -477,7 +514,6 @@ def process_payment(
             db.refresh(new_reg)
             created_registration_id = str(new_reg.id)
 
-            # Aggiunta membri equipaggio
             crew_members = reg_data.get("crew_members", [])
             for member in crew_members:
                 crew = CrewMember(
@@ -491,7 +527,6 @@ def process_payment(
                 db.add(crew)
             db.commit()
 
-            # Associa la transazione alla registrazione
             transaction.registration_id = new_reg.id
             db.add(transaction)
             db.commit()

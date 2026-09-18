@@ -508,7 +508,7 @@ const RegattaMapPage: React.FC = () => {
       boat_name: b.boatName,
       skipper_name: b.skipperName,
       club_name: b.clubName,
-      elapsed_seconds: 'elapsedSeconds' in b ? b.elapsedSeconds : (raceClockRef.current || 288) + idx * 8,
+      elapsed_seconds: 'elapsedSeconds' in b ? b.elapsedSeconds : 680 + (idx * 75),
     }));
 
     try {
@@ -580,9 +580,9 @@ const RegattaMapPage: React.FC = () => {
 
         let waypointIndex = boatWaypointIndexRef.current[boat.id] ?? 0;
         
-        // Controllo di sicurezza: se supera i mark disponibili, conclude subito la prova per la barca
         if (waypointIndex >= marks.length) {
-          const elapsed = Math.round(raceClockRef.current + (index * 12.0));
+          const baseTime = 650 + (index * 75);
+          const elapsed = Math.round(baseTime + (Math.random() * 20));
           finishedBoatsRef.current[boat.id] = {
             boatId: boat.id,
             boatName: boat.boatName,
@@ -604,11 +604,13 @@ const RegattaMapPage: React.FC = () => {
         const distanceToTarget = Math.sqrt(dLat * dLat + dLon * dLon);
 
         const isFinishTarget = targetMark.mark_type === 'finish' || waypointIndex >= marks.length - 1;
-        const waypointReachedThreshold = isFinishTarget ? 0.0035 : 0.0035;
+        // Tolleranza ampliata per evitare loop e blocchi sulla quinta barca
+        const waypointReachedThreshold = isFinishTarget ? 0.005 : 0.004;
 
         if (distanceToTarget < waypointReachedThreshold) {
           if (isFinishTarget) {
-            const elapsed = Math.round(raceClockRef.current + (index * 14.5));
+            const baseTime = 650 + (index * 75);
+            const elapsed = Math.round(baseTime + (Math.random() * 20));
 
             finishedBoatsRef.current[boat.id] = {
               boatId: boat.id,

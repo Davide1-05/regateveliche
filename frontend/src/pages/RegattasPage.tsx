@@ -15,7 +15,8 @@ interface Regatta {
   latitude: number | null
   longitude: number | null
   scoring_class: string
-  entry_fee?: number // 👈 Quota di iscrizione dinamica
+  entry_fee?: number
+  max_boats?: number
   status: string
   created_at: string
 }
@@ -79,7 +80,8 @@ const INITIAL_FORM_DATA = {
   latitude: '',
   longitude: '',
   scoring_class: 'ORC',
-  entry_fee: 0, // 👈 Valore iniziale della quota
+  entry_fee: 0,
+  max_boats: 50, // 👈 Valore predefinito tetto massimo
   status: 'planning',
 }
 
@@ -203,6 +205,21 @@ export function RegattasPage() {
     }
   }
 
+  // 🛠️ FUNZIONE PER ELIMINARE UNA SINGOLA BARCA ISCRITTA (RISERVATA AGLI ADMIN)
+  const handleDeleteEntry = async (registrationId: string) => {
+    if (!window.confirm('Sei sicuro di voler rimuovere questa barca dalla regata?')) return
+    try {
+      const token = localStorage.getItem('access_token') || localStorage.getItem('token')
+      await axios.delete(`${API_BASE_URL}/registrations/${registrationId}`, {
+        headers: { Authorization: `Bearer ${token}` },
+      })
+      // Aggiorna la lista locale delle iscrizioni rimuovendo la barca cancellata
+      setEntries(prev => prev.filter(entry => entry.id !== registrationId))
+    } catch (error: any) {
+      alert(error.response?.data?.detail || 'Impossibile eliminare l\'iscrizione della barca.')
+    }
+  }
+
   const handleOpenCreate = () => {
     setFormData({ ...INITIAL_FORM_DATA })
     setShowCreateModal(true)
@@ -229,6 +246,7 @@ export function RegattasPage() {
       if (parsedLat !== null && !isNaN(parsedLat)) payload.latitude = parsedLat
       if (parsedLon !== null && !isNaN(parsedLon)) payload.longitude = parsedLon
       payload.entry_fee = parseFloat(String(formData.entry_fee)) || 0
+      payload.max_boats = parseInt(String(formData.max_boats)) || 50
 
       const response = await axios.post(`${API_BASE_URL}/regattas`, payload, {
         headers: { Authorization: `Bearer ${token}` },
@@ -259,6 +277,7 @@ export function RegattasPage() {
       if (formData.latitude) payload.latitude = parseFloat(formData.latitude)
       if (formData.longitude) payload.longitude = parseFloat(formData.longitude)
       payload.entry_fee = parseFloat(String(formData.entry_fee)) || 0
+      payload.max_boats = parseInt(String(formData.max_boats)) || 50
 
       await axios.put(`${API_BASE_URL}/regattas/${editingRegatta.id}`, payload, {
         headers: { Authorization: `Bearer ${token}` },
@@ -295,7 +314,8 @@ export function RegattasPage() {
       latitude: regatta.latitude?.toString() || '',
       longitude: regatta.longitude?.toString() || '',
       scoring_class: regatta.scoring_class || 'ORC',
-      entry_fee: regatta.entry_fee ?? 0, // 👈 Carica la quota esistente
+      entry_fee: regatta.entry_fee ?? 0,
+      max_boats: regatta.max_boats ?? 50,
       status: regatta.status,
     })
   }
@@ -512,9 +532,14 @@ export function RegattasPage() {
                           </p>
                         )}
                       </div>
-                      <p className="text-xs text-blue-200 mb-4">
+                      <p className="text-xs text-blue-200 mb-2">
                         📅 {new Date(regatta.start_date).toLocaleDateString()} - {new Date(regatta.end_date).toLocaleDateString()}
                       </p>
+                      {regatta.max_boats && (
+                        <p className="text-xs text-slate-300 mb-4">
+                          ⛵ Tetto massimo: <span className="font-bold text-cyan-200">{regatta.max_boats} barche</span>
+                        </p>
+                      )}
                     </div>
 
                     <div className="space-y-2 pt-4 border-t border-white/10">
@@ -641,18 +666,30 @@ export function RegattasPage() {
                   />
                 </div>
                 
-                {/* 📌 CAMPO QUOTA DI ISCRIZIONE */}
-                <div>
-                  <label className="block text-xs text-slate-300 mb-1">Quota di Iscrizione (€)</label>
-                  <input
-                    type="number"
-                    min="0"
-                    step="5.00"
-                    value={formData.entry_fee}
-                    onChange={(e) => setFormData({ ...formData, entry_fee: parseFloat(e.target.value) || 0 })}
-                    className="w-full px-3 py-2 bg-slate-700 border border-slate-600 rounded-lg text-white text-sm focus:ring-2 focus:ring-cyan-400 outline-none"
-                    placeholder="0.00"
-                  />
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-xs text-slate-300 mb-1">Quota di Iscrizione (€)</label>
+                    <input
+                      type="number"
+                      min="0"
+                      step="5.00"
+                      value={formData.entry_fee}
+                      onChange={(e) => setFormData({ ...formData, entry_fee: parseFloat(e.target.value) || 0 })}
+                      className="w-full px-3 py-2 bg-slate-700 border border-slate-600 rounded-lg text-white text-sm focus:ring-2 focus:ring-cyan-400 outline-none"
+                      placeholder="0.00"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs text-slate-300 mb-1">Max Barche Iscritte</label>
+                    <input
+                      type="number"
+                      min="1"
+                      value={formData.max_boats}
+                      onChange={(e) => setFormData({ ...formData, max_boats: parseInt(e.target.value) || 50 })}
+                      className="w-full px-3 py-2 bg-slate-700 border border-slate-600 rounded-lg text-white text-sm focus:ring-2 focus:ring-cyan-400 outline-none"
+                      placeholder="50"
+                    />
+                  </div>
                 </div>
 
                 <select
@@ -765,18 +802,30 @@ export function RegattasPage() {
                   />
                 </div>
 
-                {/* 📌 CAMPO QUOTA DI ISCRIZIONE */}
-                <div>
-                  <label className="block text-xs text-slate-300 mb-1">Quota di Iscrizione (€)</label>
-                  <input
-                    type="number"
-                    min="0"
-                    step="5.00"
-                    value={formData.entry_fee}
-                    onChange={(e) => setFormData({ ...formData, entry_fee: parseFloat(e.target.value) || 0 })}
-                    className="w-full px-3 py-2 bg-slate-700 border border-slate-600 rounded-lg text-white text-sm focus:ring-2 focus:ring-cyan-400 outline-none"
-                    placeholder="0.00"
-                  />
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-xs text-slate-300 mb-1">Quota di Iscrizione (€)</label>
+                    <input
+                      type="number"
+                      min="0"
+                      step="5.00"
+                      value={formData.entry_fee}
+                      onChange={(e) => setFormData({ ...formData, entry_fee: parseFloat(e.target.value) || 0 })}
+                      className="w-full px-3 py-2 bg-slate-700 border border-slate-600 rounded-lg text-white text-sm focus:ring-2 focus:ring-cyan-400 outline-none"
+                      placeholder="0.00"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs text-slate-300 mb-1">Max Barche Iscritte</label>
+                    <input
+                      type="number"
+                      min="1"
+                      value={formData.max_boats}
+                      onChange={(e) => setFormData({ ...formData, max_boats: parseInt(e.target.value) || 50 })}
+                      className="w-full px-3 py-2 bg-slate-700 border border-slate-600 rounded-lg text-white text-sm focus:ring-2 focus:ring-cyan-400 outline-none"
+                      placeholder="50"
+                    />
+                  </div>
                 </div>
 
                 <select
@@ -833,6 +882,9 @@ export function RegattasPage() {
                 <div>
                   <h2 className="text-xl font-bold text-white flex items-center gap-2">
                     ⛵ {t('regattasPage.registeredBoatsAndCrews')}
+                    <span className="text-xs font-normal text-cyan-300 bg-cyan-950 px-2.5 py-1 rounded-full border border-cyan-500/30">
+                      {entries.length} {selectedRegattaForEntries.max_boats ? `/ ${selectedRegattaForEntries.max_boats}` : ''} barche
+                    </span>
                   </h2>
                   <p className="text-xs text-slate-400 mt-0.5">{selectedRegattaForEntries.name}</p>
                 </div>
@@ -875,9 +927,23 @@ export function RegattasPage() {
                               {t('regattasPage.skipperOwner')}: <b className="text-white font-medium">{entry.skipper_name}</b>
                             </p>
                           </div>
-                          <span className="text-xs px-2.5 py-1 rounded-full bg-emerald-500/20 border border-emerald-400/30 text-emerald-300 font-semibold">
-                            {entry.crew_count} {t('regattasPage.onBoard')}
-                          </span>
+
+                          <div className="flex items-center gap-3">
+                            <span className="text-xs px-2.5 py-1 rounded-full bg-emerald-500/20 border border-emerald-400/30 text-emerald-300 font-semibold">
+                              {entry.crew_count} {t('regattasPage.onBoard')}
+                            </span>
+
+                            {/* 🗑️ PULSANTE ELIMINAZIONE VISIBILE SOLO PER GLI ADMIN */}
+                            {isAdmin && (
+                              <button
+                                onClick={() => handleDeleteEntry(entry.id)}
+                                className="px-3 py-1.5 bg-red-500/20 hover:bg-red-500/30 text-red-300 border border-red-500/30 rounded-lg text-xs font-semibold transition-colors flex items-center gap-1 cursor-pointer"
+                                title="Rimuovi barca"
+                              >
+                                🗑️ Rimuovi
+                              </button>
+                            )}
+                          </div>
                         </div>
 
                         <div className="mt-4 pt-3 border-t border-slate-700">

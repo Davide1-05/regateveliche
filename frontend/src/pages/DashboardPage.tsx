@@ -1,4 +1,5 @@
-import { Link } from 'react-router-dom';
+import { useState, useEffect } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import backgroundImg from '../images/background.png';
 import LanguageSwitcher from '../components/LanguageSwitcher';
@@ -9,14 +10,31 @@ import UserProfileDrawer from '../components/UserProfileDrawer';
 
 function DashboardPage() {
   const { t } = useTranslation();
+  const navigate = useNavigate();
   const tacticalDashboardEnabled = usePluginState('tactical_dashboard');
-  const { stats, isLoading, error, refetch, isPollingActive } = useDashboardStats(30000);
+  const { stats, isLoading, isPollingActive } = useDashboardStats(30000);
+
+  // Controllo RBAC identico a ClubsPage e LoginPage
+  const [isAdmin, setIsAdmin] = useState(false);
+
+  useEffect(() => {
+    const userRole = localStorage.getItem('user_role') || 'sailor';
+    const normalizedRole = userRole.toLowerCase().trim();
+    const adminRoles = ['admin', 'club_manager', 'race_official'];
+
+    if (adminRoles.includes(normalizedRole)) {
+      setIsAdmin(true);
+    } else {
+      setIsAdmin(false);
+    }
+  }, []);
 
   const handleLogout = () => {
-    localStorage.removeItem('token');
     localStorage.removeItem('access_token');
+    localStorage.removeItem('token_type');
+    localStorage.removeItem('user_role');
+    localStorage.removeItem('token');
     localStorage.removeItem('user');
-    localStorage.removeItem('user_avatar');
     window.location.href = '/login';
   };
   
@@ -52,10 +70,13 @@ function DashboardPage() {
               
               <LanguageSwitcher />
               
-              <div className="flex items-center gap-2 pl-4 border-l border-white/20">
-                <span className="text-xs text-blue-200">{t('plugins.tacticalDashboard')}</span>
-                <PluginToggle pluginId="tactical_dashboard" showLabel={false} />
-              </div>
+              {/* 🎛️ PLUGIN TOGGLE: Visibile e utilizzabile SOLO se l'utente è ADMIN */}
+              {isAdmin && (
+                <div className="flex items-center gap-2 pl-4 border-l border-white/20">
+                  <span className="text-xs text-blue-200">{t('plugins.tacticalDashboard', 'Cruscotto Tattico')}</span>
+                  <PluginToggle pluginId="tactical_dashboard" showLabel={false} />
+                </div>
+              )}
 
               <div className="flex items-center gap-3 pl-4 border-l border-white/20">
                 <button 
@@ -149,7 +170,8 @@ function DashboardPage() {
 
           <section className="bg-white/10 backdrop-blur-sm rounded-xl shadow-sm border border-white/20 p-6 hover:bg-white/15 transition-colors">
             <h3 className="text-lg font-semibold text-white mb-4">{t('dashboard.quickActions')}</h3>
-            {/* 📌 Griglia modificata a 2 colonne (coppie di 2 sopra e 2 sotto) */}
+            
+            {/* Griglia a 2 colonne */}
             <div className="grid md:grid-cols-2 gap-4">
               <Link to="/regattas" className="flex items-center gap-3 p-4 bg-white/5 border border-white/10 rounded-lg hover:bg-white/15 transition-colors group">
                 <span className="text-2xl group-hover:scale-110 transition-transform">➕</span>
@@ -167,14 +189,33 @@ function DashboardPage() {
                 </div>
               </Link>
 
-              {tacticalDashboardEnabled && (
-                <Link to="/tactical-dashboard" className="flex items-center gap-3 p-4 bg-cyan-500/10 border border-cyan-400/30 rounded-lg hover:bg-cyan-500/20 transition-colors group">
-                  <span className="text-2xl group-hover:scale-110 transition-transform">📡</span>
-                  <div>
-                    <p className="font-medium text-white">{t('dashboard.tacticalCommand')}</p>
-                    <p className="text-sm text-blue-200">{t('dashboard.realTimeWrsAnalysis')}</p>
+              {/* 📡 COMANDO TATTICO: Diventa opaco e non cliccabile SOLO se il flag globale è impostato a false */}
+              {tacticalDashboardEnabled ? (
+                <Link to="/tactical-dashboard" className="flex items-center justify-between p-4 bg-cyan-500/10 border border-cyan-400/30 rounded-lg hover:bg-cyan-500/20 transition-colors group">
+                  <div className="flex items-center gap-3">
+                    <span className="text-2xl group-hover:scale-110 transition-transform">📡</span>
+                    <div>
+                      <p className="font-medium text-white">{t('dashboard.tacticalCommand')}</p>
+                      <p className="text-sm text-blue-200">{t('dashboard.realTimeWrsAnalysis')}</p>
+                    </div>
                   </div>
                 </Link>
+              ) : (
+                <div 
+                  onClick={() => alert("Il cruscotto tattico è attualmente disattivato (Plugin Off).")}
+                  className="flex items-center justify-between p-4 bg-white/5 border border-white/5 rounded-lg opacity-40 cursor-not-allowed select-none"
+                >
+                  <div className="flex items-center gap-3">
+                    <span className="text-2xl">📡</span>
+                    <div>
+                      <p className="font-medium text-white">{t('dashboard.tacticalCommand')}</p>
+                      <p className="text-sm text-blue-200">{t('dashboard.realTimeWrsAnalysis')}</p>
+                    </div>
+                  </div>
+                  <span className="text-[10px] bg-amber-500/20 text-amber-300 border border-amber-500/30 px-2 py-0.5 rounded font-bold uppercase tracking-wider">
+                    Plugin Off
+                  </span>
+                </div>
               )}
 
               <Link to="/map" className="flex items-center gap-3 p-4 bg-cyan-500/10 border border-cyan-400/30 rounded-lg hover:bg-cyan-500/20 transition-colors group">

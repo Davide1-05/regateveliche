@@ -14,6 +14,11 @@ const Navbar: React.FC<NavbarProps> = () => {
   const { t } = useTranslation();
   const tacticalDashboardEnabled = usePluginState('tactical_dashboard');
 
+  // Recupero dei dati utente per verificare il ruolo
+  const userStr = localStorage.getItem('user');
+  const user = userStr ? JSON.parse(userStr) : null;
+  const isAdmin = user && ['admin', 'club_manager', 'race_official'].includes(user.role);
+
   return (
     <header className="bg-white/10 backdrop-blur-md border-b border-white/20 shadow-lg sticky top-0 z-40">
       <div className="container mx-auto px-6 py-4 flex justify-between items-center">
@@ -32,20 +37,20 @@ const Navbar: React.FC<NavbarProps> = () => {
             {t('dashboard.regattaMap')}
           </Link>
           
-          {/* Tactical Dashboard */}
-          {tacticalDashboardEnabled && (
+          {/* Tactical Dashboard link testuale visibile solo se admin e abilitato */}
+          {isAdmin && tacticalDashboardEnabled && (
             <Link to="/tactical-dashboard" className="text-purple-200 hover:text-purple-300 transition-colors font-medium">
               {t('dashboard.tacticalCommand')}
             </Link>
           )}
           
-          {/* Plugin Toggle */}
-          <PluginToggle pluginId="tactical_dashboard" showLabel={false} />
+          {/* 🎛️ PLUGIN TOGGLE: Scompare completamente se l'utente NON è admin */}
+          {isAdmin && <PluginToggle pluginId="tactical_dashboard" showLabel={false} />}
           
           {/* Language Switcher */}
           <LanguageSwitcher />
           
-          {/* Pulsante 3 linee laterali (Drawer Utente) */}
+          {/* User Profile Drawer */}
           <UserProfileDrawer />
         </nav>
       </div>

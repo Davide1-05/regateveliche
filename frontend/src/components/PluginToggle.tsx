@@ -25,11 +25,11 @@ const PluginToggle: React.FC<PluginToggleProps> = ({
   const storageKey = `feature_flag_${pluginId}`;
 
   const handleToggle = () => {
-    // Toggle the current state
+    // Toggle dello stato del plugin salvato nel localStorage
     const newState = !enabled;
     localStorage.setItem(storageKey, newState ? 'true' : 'false');
     
-    // Dispatch custom event for reactive updates
+    // Emette l'evento personalizzato per aggiornare reattivamente la Dashboard e le altre pagine
     document.dispatchEvent(new Event(`plugin:${pluginId}:changed`));
   };
 
@@ -48,7 +48,7 @@ const PluginToggle: React.FC<PluginToggleProps> = ({
       
       <button
         onClick={handleToggle}
-        className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors focus:outline-none focus:ring-2 focus:ring-cyan-500 focus:ring-offset-2 ${
+        className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors focus:outline-none focus:ring-2 focus:ring-cyan-500 focus:ring-offset-2 cursor-pointer ${
           enabled
             ? 'bg-cyan-600 hover:bg-cyan-700'
             : 'bg-gray-300 hover:bg-gray-400 dark:bg-gray-600'
