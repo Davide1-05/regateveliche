@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react'
 import axios from 'axios'
+import { useTranslation } from 'react-i18next'
 import backgroundImg from '../images/background.png'
 import LanguageSwitcher from '../components/LanguageSwitcher'
 
@@ -19,6 +20,7 @@ interface Notice {
 }
 
 export function OfficialNoticeBoardPage() {
+  const { t } = useTranslation()
   const [notices, setNotices] = useState<Notice[]>([])
   const [filteredNotices, setFilteredNotices] = useState<Notice[]>([])
   const [loading, setLoading] = useState(true)
@@ -120,7 +122,7 @@ export function OfficialNoticeBoardPage() {
   const sendWhatsAppNotification = async (noticeId: number) => {
     try {
       await axios.post(`${import.meta.env.VITE_API_URL || 'http://localhost:8000'}/notices/${noticeId}/notify-whatsapp`)
-      alert('WhatsApp notification sent!')
+      alert(t('noticeBoardPage.whatsappNotificationSent'))
     } catch (error) {
       console.error('Failed to send WhatsApp notification:', error)
     }
@@ -129,7 +131,7 @@ export function OfficialNoticeBoardPage() {
   const sendSMSNotification = async (noticeId: number) => {
     try {
       await axios.post(`${import.meta.env.VITE_API_URL || 'http://localhost:8000'}/notices/${noticeId}/notify-sms`)
-      alert('SMS notification sent!')
+      alert(t('noticeBoardPage.smsNotificationSent'))
     } catch (error) {
       console.error('Failed to send SMS notification:', error)
     }
@@ -182,7 +184,7 @@ export function OfficialNoticeBoardPage() {
           <div className="flex justify-between items-start">
             <div>
               <h1 className="text-3xl font-bold text-white flex items-center gap-3">
-                📋 Official Notice Board (ONB)
+               {t('noticeBoardPage.titleWithBadge')}
                 {unreadCount > 0 && (
                   <span className="bg-red-500 text-white text-sm px-3 py-1 rounded-full">
                     {unreadCount} new
@@ -190,7 +192,7 @@ export function OfficialNoticeBoardPage() {
                 )}
               </h1>
               <p className="text-blue-200 mt-2">
-                Race instructions, safety alerts, and official communications
+                {t('noticeBoardPage.description')}
               </p>
             </div>
 
@@ -205,8 +207,8 @@ export function OfficialNoticeBoardPage() {
                 }`}
               >
                 {notificationPermission === 'granted'
-                  ? '✓ Notifications Enabled'
-                  : '🔔 Enable Push Notifications'}
+                  ? t('noticeBoardPage.notificationsEnabled')
+                  : t('noticeBoardPage.enablePushNotifications')}
               </button>
               {/* Language Switcher */}
               <LanguageSwitcher />
@@ -246,7 +248,7 @@ export function OfficialNoticeBoardPage() {
               onClick={fetchNotices}
               className="ml-auto px-3 py-1.5 text-sm text-cyan-300 hover:bg-white/10 rounded-lg transition-colors"
             >
-              ↻ Refresh
+              {t('noticeBoardPage.refresh')}
             </button>
           </div>
         </div>
@@ -366,7 +368,7 @@ export function OfficialNoticeBoardPage() {
 
                 <div className="border-t border-white/10 pt-4 mb-6">
                   <div className="flex items-center justify-between text-sm text-blue-300 mb-2">
-                    <span>Published by {selectedNotice.author}</span>
+                    <span>{t('noticeBoardPage.publishedBy', { author: selectedNotice.author })}</span>
                     <span>{new Date(selectedNotice.published_at).toLocaleString()}</span>
                   </div>
                   
@@ -378,7 +380,7 @@ export function OfficialNoticeBoardPage() {
 
                   <div className="mt-3 flex items-center justify-between text-sm">
                     <span className="text-blue-200">
-                      👁️ Read by {selectedNotice.read_count}/{selectedNotice.total_recipients} recipients
+                      👁️ {t('noticeBoardPage.readByRecipients', { readCount: selectedNotice.read_count, totalRecipients: selectedNotice.total_recipients })}
                     </span>
                     <div className="w-24 bg-white/10 rounded-full h-2 overflow-hidden">
                       <div
@@ -395,21 +397,21 @@ export function OfficialNoticeBoardPage() {
                     onClick={() => sendWhatsAppNotification(selectedNotice.id)}
                     className="w-full px-4 py-2 bg-green-500 hover:bg-green-600 text-white rounded-lg transition-colors flex items-center justify-center gap-2"
                   >
-                    📱 Send WhatsApp Alert
+                    {t('noticeBoardPage.sendWhatsAppAlert')}
                   </button>
                   
                   <button
                     onClick={() => sendSMSNotification(selectedNotice.id)}
                     className="w-full px-4 py-2 bg-blue-500 hover:bg-blue-600 text-white rounded-lg transition-colors flex items-center justify-center gap-2"
                   >
-                    💬 Send SMS Alert
+                    {t('noticeBoardPage.sendSMSAlert')}
                   </button>
                 </div>
 
                 {/* Read Receipt Confirmation */}
                 <div className="mt-4 p-3 bg-green-500/20 border border-green-400/30 rounded-lg">
                   <p className="text-sm text-green-300 flex items-center gap-2">
-                    ✓ Your read receipt has been recorded
+                    {t('noticeBoardPage.readReceiptRecorded')}
                   </p>
                 </div>
               </div>

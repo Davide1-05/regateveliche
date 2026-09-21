@@ -477,7 +477,7 @@ const RegattaMapPage: React.FC = () => {
     map.on('zoomend', updateZoom);
 
     L.tileLayer('https://cartodb-basemaps-{s}.global.ssl.fastly.net/dark_all/{z}/{x}/{y}.png', {
-      attribution: '&copy; OpenStreetMap contributors &copy; CARTO',
+      attribution: t('buoyMapManager.osmAttribution'),
       subdomains: 'abcd',
       maxZoom: 19,
     }).addTo(map);

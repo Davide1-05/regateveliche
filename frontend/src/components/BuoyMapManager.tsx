@@ -164,7 +164,7 @@ const BuoyMapManager: React.FC<BuoyMapManagerProps> = ({
       const map = L.map('buoy-map').setView([initialLat, initialLon], zoom);
 
       L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
-        attribution: '&copy; OpenStreetMap contributors &copy; CARTO',
+        attribution: t('buoyMapManager.osmAttribution'),
         subdomains: 'abcd',
         maxZoom: 20,
       }).addTo(map);
@@ -537,10 +537,10 @@ const BuoyMapManager: React.FC<BuoyMapManagerProps> = ({
         {/* Sidebar Controls */}
         {!readOnly && (
           <div className="w-60 bg-slate-800 border-l border-slate-700 p-3 flex flex-col gap-3 overflow-y-auto">
-            {/* Sezione Aggiungi Tipo Boa */}
+            {/* Add Buoy Type Section */}
             <div>
               <h3 className="text-xs font-semibold text-slate-400 uppercase tracking-wide mb-2">
-                {t('buoyMapManager.addBuoyType')}
+                {t('buoyMapManager.addBuoySection')}
               </h3>
               <div className="flex flex-col gap-1.5">
                 {(['windward', 'leeward', 'gate_left', 'gate_right', 'finish'] as const).map((type) => (
@@ -570,10 +570,10 @@ const BuoyMapManager: React.FC<BuoyMapManagerProps> = ({
 
             <div className="border-t border-slate-700" />
 
-            {/* Sezione Elenco Boe Posizionate con Pulsante Elimina */}
+            {/* Placed Buoys Section */}
             <div className="flex-1 flex flex-col min-h-0">
               <h3 className="text-xs font-semibold text-slate-400 uppercase tracking-wide mb-2">
-                {t('buoyMapManager.placedBuoys')} ({buoys.length})
+                {t('buoyMapManager.placedBuoysSection')} ({buoys.length})
               </h3>
 
               {buoys.length === 0 ? (

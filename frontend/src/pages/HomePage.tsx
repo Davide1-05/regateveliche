@@ -81,7 +81,7 @@ function HomePage() {
 
         {/* Footer */}
         <footer className="container mx-auto px-6 py-8 text-center text-blue-200">
-          <p>&copy; 2024 {t('common.appName')} - All rights reserved</p>
+          <p>{t('home.copyright', { year: '2024', appName: t('common.appName') })}</p>
         </footer>
       </div>
     </div>

@@ -4,12 +4,14 @@ import axios from 'axios'
 import backgroundImg from '../images/background.png'
 import type { Regatta } from '../types/regatta'
 import LanguageSwitcher from '../components/LanguageSwitcher'
+import { useTranslation } from 'react-i18next'
 
 type PaymentMethod = 'card' | 'apple_pay' | 'google_pay' | 'cash_on_delivery' | 'free'
 
 export function PaymentPage() {
   const navigate = useNavigate()
   const { regattaId } = useParams<{ regattaId: string }>()
+  const { t } = useTranslation()
   
   const [regatta, setRegatta] = useState<Regatta | null>(null)
   const [pendingRegData, setPendingRegData] = useState<any>(null)
@@ -45,7 +47,7 @@ export function PaymentPage() {
         setPendingRegData(JSON.parse(savedRegistration))
       }
     } catch (err: any) {
-      setError(err.response?.data?.detail || 'Impossibile caricare le informazioni di pagamento')
+      setError(err.response?.data?.detail || t('paymentPage.loadingPaymentInfoError'))
     } finally {
       setLoading(false)
     }
@@ -54,19 +56,19 @@ export function PaymentPage() {
   const validateCard = () => {
     if (selectedMethod === 'card') {
       if (!cardData.number.trim() || cardData.number.replace(/\s/g, '').length < 15) {
-        setError('Inserisci un numero di carta valido.')
+        setError(t('paymentPage.cardNumberError'))
         return false
       }
       if (!cardData.expiry.trim() || !cardData.expiry.includes('/')) {
-        setError('Inserisci una data di scadenza valida (MM/AA).')
+        setError(t('paymentPage.expiryDateError'))
         return false
       }
       if (!cardData.cvc.trim() || cardData.cvc.length < 3) {
-        setError('Inserisci un codice CVC valido.')
+        setError(t('paymentPage.cvcError'))
         return false
       }
       if (!cardData.name.trim()) {
-        setError("Inserisci il nome dell'intestatario della carta.")
+        setError(t('paymentPage.cardholderNameError'))
         return false
       }
     }
@@ -108,12 +110,12 @@ export function PaymentPage() {
         sessionStorage.removeItem('pending_registration') // Pulizia della sessione
         setPaymentSuccess(true)
       } else {
-        setError('Elaborazione del pagamento fallita')
+        setError(t('paymentPage.paymentFailed'))
         setProcessingPayment(false)
       }
     } catch (err: any) {
       console.error(err)
-      setError(err.response?.data?.detail || 'Elaborazione del pagamento fallita (Non autorizzato)')
+      setError(err.response?.data?.detail || t('paymentPage.paymentFailedUnauthorized'))
       setProcessingPayment(false)
     }
   }
@@ -131,7 +133,7 @@ export function PaymentPage() {
       <div className="min-h-screen bg-slate-900 flex items-center justify-center">
         <div className="text-center">
           <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-cyan-400 mx-auto"></div>
-          <p className="mt-4 text-blue-200">Caricamento informazioni di pagamento...</p>
+          <p className="mt-4 text-blue-200">{t('paymentPage.loadingPaymentInfo')}</p>
         </div>
       </div>
     )
@@ -150,21 +152,21 @@ export function PaymentPage() {
             <span className="text-4xl text-green-300">✓</span>
           </div>
           <h2 className="text-2xl font-bold text-white mb-2">
-            {selectedMethod === 'cash_on_delivery' || fee === 0 ? 'Iscrizione Completata!' : 'Pagamento Riuscito!'}
+            {selectedMethod === 'cash_on_delivery' || fee === 0 ? t('paymentPage.registrationComplete') : t('paymentPage.paymentSuccess')}
           </h2>
           <p className="text-blue-200 mb-6">
             {selectedMethod === 'cash_on_delivery' 
-              ? `La tua iscrizione per ${regatta?.name || 'la regata'} è registrata. Potrai saldare la quota direttamente in segreteria.`
+              ? t('paymentPage.cashOnDeliveryConfirmation', { name: regatta?.name || t('paymentPage.defaultRegattaName') })
               : fee === 0
-              ? `La tua iscrizione gratuita per ${regatta?.name || 'la regata'} è stata confermata con successo.`
-              : `La tua iscrizione per ${regatta?.name || 'la regata'} è stata confermata con successo.`
+              ? t('paymentPage.freeRegistrationConfirmed', { name: regatta?.name || t('paymentPage.defaultRegattaName') })
+              : t('paymentPage.registrationConfirmed', { name: regatta?.name || t('paymentPage.defaultRegattaName') })
             }
           </p>
           <button
             onClick={() => navigate('/dashboard')}
             className="w-full px-6 py-3 bg-gradient-to-r from-cyan-400 to-blue-400 text-blue-900 rounded-xl hover:from-cyan-300 hover:to-blue-300 transition-all font-bold shadow-md"
           >
-            Vai alla Dashboard
+            {t('paymentPage.goToDashboard')}
           </button>
         </div>
       </div>
@@ -185,15 +187,15 @@ export function PaymentPage() {
               onClick={() => navigate(-1)}
               className="text-cyan-300 hover:text-cyan-200 flex items-center gap-2 transition-colors text-sm font-medium"
             >
-              ← Torna alla Registrazione
+              {t('paymentPage.backToRegistration')}
             </button>
             <LanguageSwitcher />
           </div>
           
           <div className="bg-white/10 backdrop-blur-md rounded-2xl shadow-lg border border-white/20 p-6 flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
             <div>
-              <span className="text-xs font-semibold text-cyan-300 uppercase tracking-widest block mb-1">Conferma Partecipazione</span>
-              <h1 className="text-2xl font-bold text-white">{regatta?.name || 'Regata Velica'}</h1>
+              <span className="text-xs font-semibold text-cyan-300 uppercase tracking-widest block mb-1">{t('paymentPage.confirmParticipation')}</span>
+              <h1 className="text-2xl font-bold text-white">{regatta?.name || t('paymentPage.defaultRegattaName')}</h1>
             </div>
             <div className="flex items-center gap-4 text-xs font-medium text-blue-200 bg-white/5 px-4 py-2 rounded-xl border border-white/10">
               <span>📅 {regatta?.start_date ? new Date(regatta.start_date).toLocaleDateString('it-IT') : 'Data da definire'}</span>
@@ -214,34 +216,34 @@ export function PaymentPage() {
           {/* Order Summary */}
           <div className="md:col-span-1">
             <div className="bg-white/10 backdrop-blur-md rounded-2xl shadow-lg border border-white/20 p-6 sticky top-8">
-              <h2 className="text-base font-semibold text-white mb-4 pb-3 border-b border-white/10">Riepilogo Ordine</h2>
+              <h2 className="text-base font-semibold text-white mb-4 pb-3 border-b border-white/10">{t('paymentPage.orderSummary')}</h2>
               
               <div className="space-y-3 mb-6 text-sm">
                 <div className="flex justify-between">
-                  <span className="text-blue-200">Quota Iscrizione</span>
+                  <span className="text-blue-200">{t('paymentPage.entryFee')}</span>
                   <span className="font-medium text-white">{formatCurrency(fee)}</span>
                 </div>
                 <div className="flex justify-between">
-                  <span className="text-blue-200">Imbarcazione</span>
+                  <span className="text-blue-200">{t('paymentPage.boat')}</span>
                   <span className="font-medium text-white truncate max-w-[140px]" title={pendingRegData?.boat_name || '-'}>
                     {pendingRegData?.boat_name || 'N/D'}
                   </span>
                 </div>
                 <div className="flex justify-between">
-                  <span className="text-blue-200">N. Velico</span>
+                  <span className="text-blue-200">{t('paymentPage.sailNumber')}</span>
                   <span className="font-medium text-cyan-300">{pendingRegData?.sail_number || 'N/D'}</span>
                 </div>
               </div>
 
               <div className="border-t border-white/10 pt-4 mb-6">
                 <div className="flex justify-between text-base font-bold">
-                  <span className="text-white">Totale</span>
+                  <span className="text-white">{t('paymentPage.total')}</span>
                   <span className="text-cyan-300 text-lg">{formatCurrency(fee)}</span>
                 </div>
               </div>
 
               <p className="text-xs text-blue-300 italic">
-                Pagamento sicuro elaborato tramite Stripe. Tutte le transazioni sono crittografate e protette.
+                {t('paymentPage.securePaymentInfo')}
               </p>
             </div>
           </div>
@@ -253,21 +255,21 @@ export function PaymentPage() {
                 <div className="w-16 h-16 bg-cyan-500/20 border border-cyan-400/30 rounded-full flex items-center justify-center mx-auto text-2xl">
                   ⛵
                 </div>
-                <h3 className="text-xl font-bold text-white">Iscrizione Gratuita</h3>
+                <h3 className="text-xl font-bold text-white">{t('paymentPage.freeRegistrationTitle')}</h3>
                 <p className="text-blue-200 text-sm max-w-md mx-auto">
-                  Questa regata non prevede quote di iscrizione. Puoi confermare subito la partecipazione della tua barca.
+                  {t('paymentPage.freeRegistrationDescription')}
                 </p>
                 <button
                   onClick={() => handlePayment('free')}
                   disabled={processingPayment}
                   className="w-full max-w-sm px-6 py-3.5 bg-gradient-to-r from-cyan-400 to-blue-400 text-blue-900 rounded-xl hover:from-cyan-300 hover:to-blue-300 transition-all font-bold shadow-md disabled:opacity-50"
                 >
-                  {processingPayment ? 'Registrazione in corso...' : 'Conferma Iscrizione Gratuita'}
+                  {processingPayment ? t('paymentPage.processing') : t('paymentPage.confirmFreeRegistration')}
                 </button>
               </div>
             ) : (
               <div className="bg-white/10 backdrop-blur-md rounded-2xl shadow-lg border border-white/20 p-6 space-y-6">
-                <h2 className="text-base font-semibold text-white">Seleziona Metodo di Pagamento</h2>
+                <h2 className="text-base font-semibold text-white">{t('paymentPage.selectPaymentMethod')}</h2>
 
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
                   <button
@@ -279,7 +281,7 @@ export function PaymentPage() {
                         : 'bg-white/5 border-white/10 text-blue-200 hover:bg-white/10'
                     }`}
                   >
-                    <span className="text-lg">💳</span> Carta
+                    <span className="text-lg">💳</span> {t('paymentPage.cardButtonLabel')}
                   </button>
 
                   <button
@@ -315,19 +317,19 @@ export function PaymentPage() {
                         : 'bg-white/5 border-white/10 text-blue-200 hover:bg-white/10'
                     }`}
                   >
-                    <span className="text-lg">💶</span> In Loco
+                    <span className="text-lg">💶</span> {t('paymentPage.cashOnDeliveryLabel')}
                   </button>
                 </div>
 
                 {selectedMethod === 'card' && (
                   <div className="space-y-4 pt-2">
                     <div>
-                      <label className="block text-xs text-blue-200 mb-1">Numero Carta</label>
+                      <label className="block text-xs text-blue-200 mb-1">{t('paymentPage.cardNumber')}</label>
                       <input
                         type="text"
                         value={cardData.number}
                         onChange={(e) => setCardData({ ...cardData, number: e.target.value })}
-                        placeholder="4242 4242 4242 4242"
+                        placeholder={t('paymentPage.cardNumberPlaceholder')}
                         className="w-full px-4 py-3 bg-white/5 border border-white/10 rounded-xl text-white placeholder-blue-300/40 focus:ring-2 focus:ring-cyan-400 focus:border-transparent transition-all outline-none text-sm font-mono"
                         disabled={processingPayment}
                       />
@@ -335,23 +337,23 @@ export function PaymentPage() {
                     
                     <div className="grid grid-cols-2 gap-4">
                       <div>
-                        <label className="block text-xs text-blue-200 mb-1">Scadenza (MM/YY)</label>
+                        <label className="block text-xs text-blue-200 mb-1">{t('paymentPage.expiryDate')}</label>
                         <input
                           type="text"
                           value={cardData.expiry}
                           onChange={(e) => setCardData({ ...cardData, expiry: e.target.value })}
-                          placeholder="MM/YY"
+                          placeholder={t('paymentPage.expiryDatePlaceholder')}
                           className="w-full px-4 py-3 bg-white/5 border border-white/10 rounded-xl text-white placeholder-blue-300/40 focus:ring-2 focus:ring-cyan-400 focus:border-transparent transition-all outline-none text-sm font-mono"
                           disabled={processingPayment}
                         />
                       </div>
                       <div>
-                        <label className="block text-xs text-blue-200 mb-1">CVC</label>
+                        <label className="block text-xs text-blue-200 mb-1">{t('paymentPage.cvc')}</label>
                         <input
                           type="text"
                           value={cardData.cvc}
                           onChange={(e) => setCardData({ ...cardData, cvc: e.target.value })}
-                          placeholder="CVC"
+                          placeholder={t('paymentPage.cvcPlaceholder')}
                           className="w-full px-4 py-3 bg-white/5 border border-white/10 rounded-xl text-white placeholder-blue-300/40 focus:ring-2 focus:ring-cyan-400 focus:border-transparent transition-all outline-none text-sm font-mono"
                           disabled={processingPayment}
                         />
@@ -359,12 +361,12 @@ export function PaymentPage() {
                     </div>
 
                     <div>
-                      <label className="block text-xs text-blue-200 mb-1">Titolare della Carta</label>
+                      <label className="block text-xs text-blue-200 mb-1">{t('paymentPage.cardholderName')}</label>
                       <input
                         type="text"
                         value={cardData.name}
                         onChange={(e) => setCardData({ ...cardData, name: e.target.value })}
-                        placeholder="Nome e cognome"
+                        placeholder={t('paymentPage.cardholderNamePlaceholder')}
                         className="w-full px-4 py-3 bg-white/5 border border-white/10 rounded-xl text-white placeholder-blue-300/40 focus:ring-2 focus:ring-cyan-400 focus:border-transparent transition-all outline-none text-sm"
                         disabled={processingPayment}
                       />
@@ -378,10 +380,10 @@ export function PaymentPage() {
                       {processingPayment ? (
                         <>
                           <div className="animate-spin rounded-full h-5 w-5 border-b-2 border-blue-900"></div>
-                          <span>Elaborazione e Registrazione...</span>
+                          <span>{t('paymentPage.processingAndRegistering')}</span>
                         </>
                       ) : (
-                        `Paga ${formatCurrency(fee)}`
+                        `${t('paymentPage.payButtonLabel')} ${formatCurrency(fee)}`
                       )}
                     </button>
                   </div>
@@ -394,14 +396,14 @@ export function PaymentPage() {
                     </div>
                     <h3 className="text-lg font-bold text-white">Apple Pay</h3>
                     <p className="text-blue-200 text-sm max-w-xs mx-auto">
-                      Conferma il pagamento rapido di {formatCurrency(fee)} tramite il tuo dispositivo Apple.
+                      {t('paymentPage.applePayDescription', { amount: formatCurrency(fee) })}
                     </p>
                     <button
                       onClick={() => handlePayment('apple_pay')}
                       disabled={processingPayment}
                       className="w-full max-w-xs mx-auto px-6 py-3.5 bg-black text-white rounded-xl hover:bg-gray-900 transition-all font-bold shadow-md disabled:opacity-50 flex items-center justify-center gap-2 border border-white/15"
                     >
-                      {processingPayment ? <span>Elaborazione...</span> : <span>Paga con Apple Pay</span>}
+                      {processingPayment ? <span>{t('paymentPage.processing')}</span> : <span>{t('paymentPage.payWithApplePay')}</span>}
                     </button>
                   </div>
                 )}
@@ -413,14 +415,14 @@ export function PaymentPage() {
                     </div>
                     <h3 className="text-lg font-bold text-white">Google Pay</h3>
                     <p className="text-blue-200 text-sm max-w-xs mx-auto">
-                      Conferma il pagamento rapido di {formatCurrency(fee)} tramite Google Wallet.
+                      {t('paymentPage.googlePayDescription', { amount: formatCurrency(fee) })}
                     </p>
                     <button
                       onClick={() => handlePayment('google_pay')}
                       disabled={processingPayment}
                       className="w-full max-w-xs mx-auto px-6 py-3.5 bg-white text-slate-900 rounded-xl hover:bg-gray-100 transition-all font-bold shadow-md disabled:opacity-50 flex items-center justify-center gap-2"
                     >
-                      {processingPayment ? <span>Elaborazione...</span> : <span>Paga con Google Pay</span>}
+                      {processingPayment ? <span>{t('paymentPage.processing')}</span> : <span>{t('paymentPage.payWithGooglePay')}</span>}
                     </button>
                   </div>
                 )}
@@ -430,16 +432,16 @@ export function PaymentPage() {
                     <div className="w-16 h-16 bg-cyan-500/20 border border-cyan-400/30 rounded-xl flex items-center justify-center mx-auto text-2xl">
                       💶
                     </div>
-                    <h3 className="text-lg font-bold text-white">Pagamento in Loco (Contrassegno)</h3>
+                    <h3 className="text-lg font-bold text-white">{t('paymentPage.cashOnDeliveryTitle')}</h3>
                     <p className="text-blue-200 text-sm max-w-sm mx-auto">
-                      La tua iscrizione verrà registrata immediatamente. Potrai saldare la quota di {formatCurrency(fee)} in contanti o POS presso la segreteria del circolo prima della partenza.
+                      {t('paymentPage.cashOnDeliveryDescription', { amount: formatCurrency(fee) })}
                     </p>
                     <button
                       onClick={() => handlePayment('cash_on_delivery')}
                       disabled={processingPayment}
                       className="w-full max-w-sm mx-auto px-6 py-3.5 bg-gradient-to-r from-cyan-400 to-blue-400 text-blue-900 rounded-xl hover:from-cyan-300 hover:to-blue-300 transition-all font-bold shadow-md disabled:opacity-50 flex items-center justify-center gap-2"
                     >
-                      {processingPayment ? <span>Registrazione in corso...</span> : <span>Conferma e Paga in Segreteria</span>}
+                      {processingPayment ? <span>{t('paymentPage.processing')}</span> : <span>{t('paymentPage.confirmAndPayAtOffice')}</span>}
                     </button>
                   </div>
                 )}
@@ -448,9 +450,9 @@ export function PaymentPage() {
 
             {/* Security Badges */}
             <div className="flex justify-center gap-6 text-blue-300 pt-2">
-              <span className="text-xs flex items-center gap-1.5">🔒 SSL Encrypted</span>
-              <span className="text-xs flex items-center gap-1.5">✓ PCI Compliant</span>
-              <span className="text-xs flex items-center gap-1.5">🛡️ Fraud Protection</span>
+              <span className="text-xs flex items-center gap-1.5">{t('paymentPage.sslEncrypted')}</span>
+              <span className="text-xs flex items-center gap-1.5">{t('paymentPage.pciCompliant')}</span>
+              <span className="text-xs flex items-center gap-1.5">{t('paymentPage.fraudProtection')}</span>
             </div>
           </div>
         </div>

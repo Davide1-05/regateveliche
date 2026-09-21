@@ -2,6 +2,7 @@ import React, { useRef, useMemo, useEffect } from 'react';
 import { Canvas, useFrame } from '@react-three/fiber';
 import { OrbitControls, PerspectiveCamera } from '@react-three/drei';
 import * as THREE from 'three';
+import { useTranslation } from 'react-i18next';
 
 // Helper to create a canvas texture for text labels (avoids three.js Text component issues)
 function createTextTexture(
@@ -252,7 +253,15 @@ function WaterSurface({ size }: { size: number }) {
 
 // Compass rose on the water surface - visible from above
 function CompassRose() {
+  const { t } = useTranslation();
   const size = 2;
+  
+  // Get compass direction translations
+  const northLabel = t('regattaScene.compassN', 'N');
+  const southLabel = t('regattaScene.compassS', 'S');
+  const eastLabel = t('regattaScene.compassE', 'E');
+  const westLabel = t('regattaScene.compassW', 'W');
+  
   return (
     <group position={[0, 1.5, 0]}>
       {/* Outer ring */}
@@ -261,13 +270,13 @@ function CompassRose() {
         <meshStandardMaterial color="#334155" transparent opacity={0.3} side={THREE.DoubleSide} />
       </mesh>
       {/* N */}
-      <SpriteText position={[0, 0.1, size * 2.1]} text="N" scale={size * 0.6} color="#94a3b8" />
+      <SpriteText position={[0, 0.1, size * 2.1]} text={northLabel} scale={size * 0.6} color="#94a3b8" />
       {/* S */}
-      <SpriteText position={[0, 0.1, -size * 2.1]} text="S" scale={size * 0.6} color="#94a3b8" />
+      <SpriteText position={[0, 0.1, -size * 2.1]} text={southLabel} scale={size * 0.6} color="#94a3b8" />
       {/* E */}
-      <SpriteText position={[size * 2.1, 0.1, 0]} text="E" scale={size * 0.6} color="#94a3b8" />
+      <SpriteText position={[size * 2.1, 0.1, 0]} text={eastLabel} scale={size * 0.6} color="#94a3b8" />
       {/* W */}
-      <SpriteText position={[-size * 2.1, 0.1, 0]} text="W" scale={size * 0.6} color="#94a3b8" />
+      <SpriteText position={[-size * 2.1, 0.1, 0]} text={westLabel} scale={size * 0.6} color="#94a3b8" />
     </group>
   );
 }

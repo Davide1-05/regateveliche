@@ -33,7 +33,8 @@
     "regattaManagement": "Gestion des Régates",
     "clubManagement": "Gestion des Clubs",
     "tacticalAnalysis": "Analyse Tactique",
-    "realTimeTracking": "Suivi en Temps Réel"
+    "realTimeTracking": "Suivi en Temps Réel",
+    "copyright": "&copy; {{year}} {{appName}} - Tous droits réservés"
   },
   "login": {
     "title": "Connexion",
@@ -69,7 +70,13 @@
     "alreadyHaveAccount": "Vous avez déjà un compte ?",
     "signIn": "Se connecter",
     "registering": "Inscription en cours...",
-    "createAccount": "Créer un compte"
+    "createAccount": "Créer un compte",
+    "namePlaceholder": "Mario Rossi",
+    "invalidEmail": "Format d'e-mail invalide",
+    "invalidFullName": "Veuillez entrer un nom complet valide (Prénom et Nom)",
+    "passwordComplexity": "Le mot de passe doit contenir au moins 8 caractères, une majuscule, un chiffre et un caractère spécial",
+    "passwordPlaceholder": "Min. 8 car., 1 majusc., 1 num., 1 spéc.",
+    "passwordsDoNotMatch": "Les mots de passe ne correspondent pas"
   },
   "dashboard": {
     "title": "Tableau de bord",
@@ -177,7 +184,10 @@
     "onBoard": "à bord",
     "crewMembers": "Membres de l'Équipage",
     "noCrewListRegistered": "Aucune liste détaillée d'équipage enregistrée.",
-    "selectClubOrganizer": "Sélectionner un Club (Organisateur)"
+    "selectClubOrganizer": "Sélectionner un Club (Organisateur)",
+    "dateFrom": "Date de Début de",
+    "dateTo": "Date de Fin à",
+    "clearDates": "Effacer les Dates"
   },
   "mapPage": {
     "title": "Carte de Régate",
@@ -234,7 +244,19 @@
     "announcement": "Annonce",
     "update": "Mise à jour",
     "editNotice": "Modifier l'Avis",
-    "deleteNotice": "Supprimer l'Avis"
+    "deleteNotice": "Supprimer l'Avis",
+    "whatsappNotificationSent": "Notification WhatsApp envoyée !",
+    "smsNotificationSent": "Notification SMS envoyée !",
+    "titleWithBadge": "📋 Tableau Officiel des Avis (ONB)",
+    "description": "Instructions de course, alertes de sécurité et communications officielles",
+    "notificationsEnabled": "✓ Notifications activées",
+    "enablePushNotifications": "🔔 Activer les notifications push",
+    "refresh": "↻ Rafraîchir",
+    "publishedBy": "Publié par {author}",
+    "readByRecipients": "Lu par {{readCount}}/{{totalRecipients}} destinataires",
+    "sendWhatsAppAlert": "📱 Envoyer une alerte WhatsApp",
+    "sendSMSAlert": "💬 Envoyer une alerte SMS",
+    "readReceiptRecorded": "✓ Votre accusé de lecture a été enregistré"
   },
   "registrationPage": {
     "title": "S'inscrire à la Régate",
@@ -317,7 +339,44 @@
     "googlePay": "Google Pay",
     "sslEncrypted": "🔒 Crypté SSL",
     "pciCompliant": "✓ Conforme PCI",
-    "fraudProtection": "🛡️ Protection Anti-Fraude"
+    "fraudProtection": "🛡️ Protection Anti-Fraude",
+    "loadingPaymentInfoError": "Impossible de charger les informations de paiement",
+    "cardNumberError": "Veuillez entrer un numéro de carte valide.",
+    "expiryDateError": "Veuillez entrer une date d'expiration valide (MM/AA).",
+    "cvcError": "Veuillez entrer un code CVC valide.",
+    "cardholderNameError": "Veuillez entrer le nom du titulaire de la carte.",
+    "paymentFailed": "Échec du traitement du paiement",
+    "paymentFailedUnauthorized": "Échec du traitement du paiement (Non autorisé)",
+    "loadingPaymentInfo": "Chargement des informations de paiement...",
+    "goToDashboard": "Aller au Tableau de Bord",
+    "backToRegistration": "← Retour à l'Inscription",
+    "confirmParticipation": "Confirmer la Participation",
+    "defaultRegattaName": "Régate Nautique",
+    "freeRegistrationTitle": "Inscription Gratuite",
+    "freeRegistrationDescription": "Cette régate n'a pas de frais d'inscription. Vous pouvez confirmer immédiatement la participation de votre bateau.",
+    "selectPaymentMethod": "Sélectionner le Mode de Paiement",
+    "cardButtonLabel": "Carte",
+    "cashOnDeliveryLabel": "Sur Place",
+    "processingAndRegistering": "Traitement et Enregistrement...",
+    "payButtonLabel": "Payer",
+    "cashOnDeliveryTitle": "Paiement sur Place (Contre-remboursement)",
+    "registrationComplete": "Inscription Terminée !",
+    "paymentSuccess": "Paiement Réussi !",
+    "confirmFreeRegistration": "Confirmer l'Inscription Gratuite",
+    "processing": "Traitement...",
+    "payWithApplePay": "Payer avec Apple Pay",
+    "payWithGooglePay": "Payer avec Google Pay",
+    "confirmAndPayAtOffice": "Confirmer et Payer au Bureau",
+    "cardNumberPlaceholder": "4242 4242 4242 4242",
+    "expiryDatePlaceholder": "MM/AA",
+    "cvcPlaceholder": "CVC",
+    "cardholderNamePlaceholder": "Prénom et nom de famille",
+    "applePayDescription": "Confirmez le paiement rapide de {amount} via votre appareil Apple.",
+    "googlePayDescription": "Confirmez le paiement rapide de {amount} via Google Wallet.",
+    "cashOnDeliveryDescription": "Votre inscription sera enregistrée immédiatement. Vous pourrez régler les frais de {amount} au bureau du club avant le départ.",
+    "registrationConfirmed": "Votre inscription pour {name} a été confirmée avec succès.",
+    "freeRegistrationConfirmed": "Votre inscription gratuite pour {name} a été confirmée avec succès.",
+    "cashOnDeliveryConfirmation": "Votre inscription pour {name} est enregistrée. Vous pourrez régler les frais directement au bureau."
   },
   "buoyMapManager": {
   "title": "Marques de Parcours",
@@ -340,14 +399,21 @@
   "leeward": "Sous le vent",
   "gate_left": "Porte Gauche",
   "gate_right": "Porte Droite",
-  "finish": "Arrivée"
+  "finish": "Arrivée",
+  "central": "Central",
+  "osmAttribution": "&copy; OpenStreetMap contributors &copy; CARTO",
+  "addBuoySection": "Ajouter un type de bouée",
+  "placedBuoysSection": "Bouées placées"
 },
   "plugins": {
     "tacticalDashboard": "Tableau de bord tactique",
     "pluginDisabledByConfig": "Ce plugin est désactivé par la configuration",
     "resetToDefault": "Réinitialiser aux valeurs par défaut",
     "managePlugins": "Paramètres des plugins",
-    "runtimeToggleNotice": "Les modifications sont enregistrées localement et affectent uniquement la session de navigation en cours"
+    "runtimeToggleNotice": "Les modifications sont enregistrées localement et affectent uniquement la session de navigation en cours",
+    "tacticalDisabled": "Le tableau de bord tactique est actuellement désactivé (Plugin Désactivé).",
+    "offStatus": "Plugin Désactivé",
+    "disabledAlertMessage": "Le tableau de bord tactique est actuellement désactivé (Plugin Désactivé)."
   },
   "languageSwitcher": {
     "en": "English",
@@ -460,5 +526,18 @@
     "copy": "Copier",
     "worldSailingFIVeIDAS": "Standard World Sailing & FIV eIDAS",
     "close": "Fermer"
+  },
+  "esSignature": {
+    "placeholder": "Signez ici",
+    "clearButton": "Effacer et Re-signer",
+    "captured": "Signature capturée",
+    "errorRequired": "Veuillez fournir votre signature pour {documentTitle}",
+    "legalNotice": "En fournissant votre signature électronique, vous reconnaissez que cette signature a le même effet juridique qu'une signature manuscrite conformément aux lois applicables sur les signatures électroniques"
+  },
+  "regattaScene": {
+    "compassN": "N",
+    "compassS": "S",
+    "compassE": "E",
+    "compassW": "O"
   }
 }

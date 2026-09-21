@@ -1,4 +1,5 @@
 import { useRef, useState, useEffect } from 'react'
+import { useTranslation } from 'react-i18next'
 
 interface ESignatureCanvasProps {
   documentTitle: string
@@ -6,15 +7,16 @@ interface ESignatureCanvasProps {
   required?: boolean
 }
 
-export function ESignatureCanvas({ 
-  documentTitle, 
+export function ESignatureCanvas({
+  documentTitle,
   onSignatureComplete,
-  required = true 
+  required = true
 }: ESignatureCanvasProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const [isDrawing, setIsDrawing] = useState(false)
   const [hasSignature, setHasSignature] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const { t } = useTranslation()
 
   useEffect(() => {
     const canvas = canvasRef.current
@@ -33,12 +35,13 @@ export function ESignatureCanvas({
     ctx.lineCap = 'round'
     ctx.lineJoin = 'round'
 
-    // Add placeholder text
+    // Add placeholder text (translated)
+    const placeholderText = t('esSignature.placeholder', 'Sign here')
     ctx.fillStyle = '#cbd5e1'
     ctx.font = '16px system-ui, -apple-system, sans-serif'
     ctx.textAlign = 'center'
-    ctx.fillText('Sign here', canvas.width / 2, canvas.height / 2 + 6)
-  }, [])
+    ctx.fillText(placeholderText, canvas.width / 2, canvas.height / 2 + 6)
+  }, [t])
 
   const getCanvasCoordinates = (event: React.MouseEvent | React.TouchEvent): { x: number; y: number } | null => {
     const canvas = canvasRef.current
@@ -118,17 +121,18 @@ export function ESignatureCanvas({
       setHasSignature(false)
       setError(null)
       
-      // Redraw placeholder
+      // Redraw placeholder (translated)
+      const placeholderText = t('esSignature.placeholder', 'Sign here')
       ctx.fillStyle = '#cbd5e1'
       ctx.font = '16px system-ui, -apple-system, sans-serif'
       ctx.textAlign = 'center'
-      ctx.fillText('Sign here', canvas.width / 2, canvas.height / 2 + 6)
+      ctx.fillText(placeholderText, canvas.width / 2, canvas.height / 2 + 6)
     }
   }
-
+  
   const validateSignature = () => {
     if (!hasSignature && required) {
-      setError(`Please provide your signature for ${documentTitle}`)
+      setError(t('esSignature.errorRequired', { documentTitle }))
       return false
     }
     setError(null)
@@ -149,7 +153,7 @@ export function ESignatureCanvas({
             onClick={clearSignature}
             className="text-sm text-gray-500 hover:text-cyan-600 transition-colors flex items-center gap-1"
           >
-            ↺ Clear & Re-sign
+            ↺ {t('esSignature.clearButton')}
           </button>
         )}
       </div>
@@ -174,7 +178,7 @@ export function ESignatureCanvas({
         {!hasSignature && (
           <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
             <span className="text-gray-400 text-sm bg-white/80 px-3 py-1 rounded-full">
-              Draw your signature above
+              {t('esSignature.placeholder')}
             </span>
           </div>
         )}
@@ -188,14 +192,13 @@ export function ESignatureCanvas({
 
       {!error && hasSignature && (
         <p className="mt-2 text-sm text-green-600 flex items-center gap-1">
-          ✓ Signature captured
+          ✓ {t('esSignature.captured')}
         </p>
       )}
 
       {/* Legal notice */}
       <p className="mt-3 text-xs text-gray-500 italic">
-        By providing your electronic signature, you acknowledge that this signature 
-        has the same legal effect as a handwritten signature under applicable e-signature laws.
+        {t('esSignature.legalNotice')}
       </p>
 
       <input type="hidden" name={`signature_validated`} value={validateSignature().toString()} />

@@ -42,7 +42,7 @@ const PluginToggle: React.FC<PluginToggleProps> = ({
     <div className={`flex items-center gap-3 ${className}`}>
       {showLabel && (
         <span className="text-sm text-gray-600 dark:text-gray-400">
-          {t('plugins.tacticalDashboard') || 'Tactical Dashboard'}
+          {t('plugins.tacticalDashboard')}
         </span>
       )}
       
@@ -67,7 +67,7 @@ const PluginToggle: React.FC<PluginToggleProps> = ({
         <button
           onClick={handleReset}
           className="text-xs text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200"
-          title={t('plugins.resetToDefault') || 'Reset to build-time default'}
+          title={t('plugins.resetToDefault')}
         >
           ↺
         </button>

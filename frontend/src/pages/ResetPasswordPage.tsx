@@ -69,7 +69,7 @@ function ResetPasswordPage() {
     } catch (err: any) {
       setStatusMsg({
         type: 'error',
-        text: err.response?.data?.detail || t('resetPasswordPage.errorUpdatingPassword', 'Si è verificato un errore durante l\'aggiornamento della password.')
+        text: err.response?.data?.detail || t('resetPasswordPage.errorUpdatingPassword', 'An error occurred while updating the password. The link may have expired.')
       })
     } finally {
       setLoading(false)

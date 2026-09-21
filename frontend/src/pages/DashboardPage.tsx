@@ -73,7 +73,7 @@ function DashboardPage() {
               {/* 🎛️ PLUGIN TOGGLE: Visibile e utilizzabile SOLO se l'utente è ADMIN */}
               {isAdmin && (
                 <div className="flex items-center gap-2 pl-4 border-l border-white/20">
-                  <span className="text-xs text-blue-200">{t('plugins.tacticalDashboard', 'Cruscotto Tattico')}</span>
+                  <span className="text-xs text-blue-200">{t('plugins.tacticalDashboard')}</span>
                   <PluginToggle pluginId="tactical_dashboard" showLabel={false} />
                 </div>
               )}
@@ -202,7 +202,7 @@ function DashboardPage() {
                 </Link>
               ) : (
                 <div 
-                  onClick={() => alert("Il cruscotto tattico è attualmente disattivato (Plugin Off).")}
+                  onClick={() => alert(t('plugins.disabledAlertMessage'))}
                   className="flex items-center justify-between p-4 bg-white/5 border border-white/5 rounded-lg opacity-40 cursor-not-allowed select-none"
                 >
                   <div className="flex items-center gap-3">
@@ -213,7 +213,7 @@ function DashboardPage() {
                     </div>
                   </div>
                   <span className="text-[10px] bg-amber-500/20 text-amber-300 border border-amber-500/30 px-2 py-0.5 rounded font-bold uppercase tracking-wider">
-                    Plugin Off
+                    {t('plugins.offStatus')}
                   </span>
                 </div>
               )}
