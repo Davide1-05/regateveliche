@@ -12,7 +12,8 @@ from pydantic import BaseModel
 from sqlmodel import Session, select
 
 from backend.database import get_db as get_db_session
-from backend.models import Registration, CrewMember
+from backend.models import Registration, CrewMember, User
+from backend.auth import get_current_user
 
 
 logger = logging.getLogger(__name__)
@@ -231,7 +232,7 @@ simulation_engine = TacticalSimulationEngine()
 
 
 @router.get("/boats")
-async def get_available_boats(session: Session = Depends(get_db_session)):
+async def get_available_boats(session: Session = Depends(get_db_session), current_user: User = Depends(get_current_user)):
     """Get all available boats from registrations."""
     logger.info("Fetching available boats from database")
     

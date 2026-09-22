@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
+import axios from 'axios';
 import backgroundImg from '../images/background.png';
 import LanguageSwitcher from '../components/LanguageSwitcher';
 import PluginToggle from '../components/PluginToggle';
@@ -8,11 +9,18 @@ import { usePluginState } from '../config/featureFlags';
 import { useDashboardStats } from '../hooks/useDashboardStats';
 import UserProfileDrawer from '../components/UserProfileDrawer';
 
+const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:8000';
+
 function DashboardPage() {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const tacticalDashboardEnabled = usePluginState('tactical_dashboard');
   const { stats, isLoading, isPollingActive } = useDashboardStats(30000);
+
+  // Stato per le regate completate e per il filtro di ricerca interno
+  const [completedRegattas, setCompletedRegattas] = useState<any[]>([]);
+  const [protestSearchQuery, setProtestSearchQuery] = useState('');
+  const [loadingRegattas, setLoadingRegattas] = useState(false);
 
   // Controllo RBAC identico a ClubsPage e LoginPage
   const [isAdmin, setIsAdmin] = useState(false);
@@ -29,6 +37,23 @@ function DashboardPage() {
     }
   }, []);
 
+  // Recupera le regate completate dal backend per la sezione proteste
+  useEffect(() => {
+    const fetchCompletedRegattas = async () => {
+      try {
+        setLoadingRegattas(true);
+        const res = await axios.get(`${API_BASE_URL}/regattas?status=completed`);
+        setCompletedRegattas(res.data.regattas || []);
+      } catch (err) {
+        console.error("Errore nel recupero delle regate completate:", err);
+      } finally {
+        setLoadingRegattas(false);
+      }
+    };
+
+    fetchCompletedRegattas();
+  }, []);
+
   const handleLogout = () => {
     localStorage.removeItem('access_token');
     localStorage.removeItem('token_type');
@@ -37,6 +62,11 @@ function DashboardPage() {
     localStorage.removeItem('user');
     window.location.href = '/login';
   };
+
+  // Filtra le regate completate in base alla stringa digitata nella barra di ricerca del box
+  const filteredCompletedRegattas = completedRegattas.filter((reg) =>
+    reg.name.toLowerCase().includes(protestSearchQuery.toLowerCase())
+  );
   
   return (
     <div className="min-h-screen">
@@ -52,7 +82,7 @@ function DashboardPage() {
       <div className="relative z-10">
         <header 
           style={{ position: 'relative', zIndex: 100 }} 
-          className="bg-white/10 backdrop-blur-md border-b border-white/20 shadow-lg"
+          className="bg-white/15 backdrop-blur-md border-b border-white/20 shadow-lg"
         >
           <div className="container mx-auto px-6 py-4 flex justify-between items-center">
             <h1 className="text-2xl font-bold text-white">{t('dashboard.title')}</h1>
@@ -171,25 +201,43 @@ function DashboardPage() {
           <section className="bg-white/10 backdrop-blur-sm rounded-xl shadow-sm border border-white/20 p-6 hover:bg-white/15 transition-colors">
             <h3 className="text-lg font-semibold text-white mb-4">{t('dashboard.quickActions')}</h3>
             
-            {/* Griglia a 2 colonne */}
             <div className="grid md:grid-cols-2 gap-4">
-              <Link to="/regattas" className="flex items-center gap-3 p-4 bg-white/5 border border-white/10 rounded-lg hover:bg-white/15 transition-colors group">
-                <span className="text-2xl group-hover:scale-110 transition-transform">➕</span>
-                <div>
-                  <p className="font-medium text-white">{t('dashboard.createRegatta')}</p>
-                  <p className="text-sm text-blue-200">{t('dashboard.createNewEvent')}</p>
-                </div>
-              </Link>
+              {isAdmin ? (
+                <Link to="/regattas" className="flex items-center gap-3 p-4 bg-white/5 border border-white/10 rounded-lg hover:bg-white/15 transition-colors group">
+                  <span className="text-2xl group-hover:scale-110 transition-transform">➕</span>
+                  <div>
+                    <p className="font-medium text-white">{t('dashboard.createRegatta')}</p>
+                    <p className="text-sm text-blue-200">{t('dashboard.createNewEvent')}</p>
+                  </div>
+                </Link>
+              ) : (
+                <Link to="/regattas" className="flex items-center gap-3 p-4 bg-white/5 border border-white/10 rounded-lg hover:bg-white/15 transition-colors group">
+                  <span className="text-2xl group-hover:scale-110 transition-transform">⛵</span>
+                  <div>
+                    <p className="font-medium text-white">{t('dashboard.joinRegatta')}</p>
+                    <p className="text-sm text-blue-200">{t('dashboard.joinRegattaDesc')}</p>
+                  </div>
+                </Link>
+              )}
 
-              <Link to="/clubs" className="flex items-center gap-3 p-4 bg-white/5 border border-white/10 rounded-lg hover:bg-white/15 transition-colors group">
-                <span className="text-2xl group-hover:scale-110 transition-transform">🏢</span>
-                <div>
-                  <p className="font-medium text-white">{t('dashboard.manageClub')}</p>
-                  <p className="text-sm text-blue-200">{t('dashboard.updateClubInfo')}</p>
-                </div>
-              </Link>
+              {isAdmin ? (
+                <Link to="/clubs" className="flex items-center gap-3 p-4 bg-white/5 border border-white/10 rounded-lg hover:bg-white/15 transition-colors group">
+                  <span className="text-2xl group-hover:scale-110 transition-transform">🏢</span>
+                  <div>
+                    <p className="font-medium text-white">{t('dashboard.manageClub')}</p>
+                    <p className="text-sm text-blue-200">{t('dashboard.updateClubInfo')}</p>
+                  </div>
+                </Link>
+              ) : (
+                <Link to="/clubs" className="flex items-center gap-3 p-4 bg-white/5 border border-white/10 rounded-lg hover:bg-white/15 transition-colors group">
+                  <span className="text-2xl group-hover:scale-110 transition-transform">🏛️</span>
+                  <div>
+                    <p className="font-medium text-white">{t('dashboard.viewClubs')}</p>
+                    <p className="text-sm text-blue-200">{t('dashboard.viewClubsDesc')}</p>
+                  </div>
+                </Link>
+              )}
 
-              {/* 📡 COMANDO TATTICO: Diventa opaco e non cliccabile SOLO se il flag globale è impostato a false */}
               {tacticalDashboardEnabled ? (
                 <Link to="/tactical-dashboard" className="flex items-center justify-between p-4 bg-cyan-500/10 border border-cyan-400/30 rounded-lg hover:bg-cyan-500/20 transition-colors group">
                   <div className="flex items-center gap-3">
@@ -226,6 +274,80 @@ function DashboardPage() {
                 </div>
               </Link>
             </div>
+          </section>
+
+          {/* SEZIONE: Bacheca Proteste e Regate Concluse */}
+          <section className="mt-8 bg-white/10 backdrop-blur-sm rounded-xl shadow-sm border border-white/20 p-6">
+            <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-4">
+              <div>
+                <h3 className="text-lg font-semibold text-white flex items-center gap-2">
+                  <span>⚖️</span> Bacheca Proteste e Regate Concluse
+                </h3>
+                <p className="text-sm text-blue-200 mt-0.5">
+                  Seleziona una regata conclusa per visualizzare o presentare un reclamo formale.
+                </p>
+              </div>
+
+              {/* Barra di ricerca interna al box */}
+              {completedRegattas.length > 0 && (
+                <div className="w-full md:w-72">
+                  <input
+                    type="text"
+                    placeholder="Cerca regata completata..."
+                    value={protestSearchQuery}
+                    onChange={(e) => setProtestSearchQuery(e.target.value)}
+                    className="w-full px-3 py-1.5 bg-white/10 border border-white/20 rounded-lg text-sm text-white placeholder-blue-300 focus:outline-none focus:ring-2 focus:ring-cyan-400"
+                  />
+                </div>
+              )}
+            </div>
+
+            {loadingRegattas ? (
+              <div className="text-center py-6">
+                <div className="animate-spin rounded-full h-6 w-6 border-b-2 border-cyan-400 mx-auto"></div>
+              </div>
+            ) : completedRegattas.length === 0 ? (
+              <div className="bg-white/5 rounded-lg p-6 text-center text-slate-300 text-sm italic border border-white/5">
+                Nessuna regata completata al momento. Le proteste saranno disponibili qui una volta concluse le gare.
+              </div>
+            ) : filteredCompletedRegattas.length === 0 ? (
+              <div className="bg-white/5 rounded-lg p-6 text-center text-slate-300 text-sm italic border border-white/5">
+                Nessuna regata trovata con il nome "{protestSearchQuery}".
+              </div>
+            ) : (
+              /* Contenitore con altezza massima e barra di scorrimento verticale (overflow-y-auto) */
+              <div className="max-h-[380px] overflow-y-auto pr-2 custom-scrollbar">
+                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                  {filteredCompletedRegattas.map((reg) => (
+                    <div 
+                      key={reg.id}
+                      className="bg-white/5 border border-white/10 rounded-xl p-5 flex flex-col justify-between hover:bg-white/10 transition-all shadow-md"
+                    >
+                      <div>
+                        <div className="flex justify-between items-start gap-2">
+                          <h4 className="font-semibold text-white text-base">{reg.name}</h4>
+                          <span className="text-[10px] bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 px-2 py-0.5 rounded-full uppercase font-bold tracking-wider shrink-0">
+                            Completata
+                          </span>
+                        </div>
+                        <p className="text-xs text-cyan-300 font-medium mt-2 flex items-center gap-1">
+                          <span>🏆</span> Classe / Tipo: {reg.scoring_class || 'ORC'}
+                        </p>
+                      </div>
+
+                      <div className="mt-5 pt-3 border-t border-white/10 flex justify-end">
+                        <button
+                          onClick={() => navigate(`/regattas/${reg.id}/protests`)}
+                          className="px-4 py-2 bg-cyan-500 hover:bg-cyan-600 text-white rounded-lg text-xs font-semibold transition-colors cursor-pointer flex items-center gap-1.5 shadow-sm"
+                        >
+                          <span>⚖️</span> Gestisci / Vedi Proteste
+                        </button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
           </section>
         </main>
       </div>

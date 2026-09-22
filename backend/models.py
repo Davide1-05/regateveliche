@@ -645,3 +645,27 @@ class UserNotificationPreference(SQLModel, table=True):
         default_factory=datetime.utcnow,
         sa_column=Column(DateTime(timezone=True), server_default=func.now())
     )
+
+
+# ============================================================================
+# FEATURE FLAGS (moduli/plugin opzionali della piattaforma)
+# ============================================================================
+
+class FeatureFlag(SQLModel, table=True):
+    """Stato globale, lato server, di un modulo/plugin opzionale.
+
+    A differenza del vecchio meccanismo basato solo su localStorage (per cui
+    ogni browser aveva il proprio stato indipendente), questo valore e'
+    condiviso da tutti gli utenti: chi lo modifica (un admin) lo cambia per
+    l'intera piattaforma.
+    """
+
+    __tablename__ = "feature_flags"
+
+    key: str = Field(primary_key=True, max_length=100)
+    enabled: bool = Field(default=False)
+    updated_by: Optional[uuid.UUID] = Field(foreign_key="users.id", default=None)
+    updated_at: datetime = Field(
+        default_factory=datetime.utcnow,
+        sa_column=Column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
+    )

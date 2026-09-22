@@ -12,6 +12,7 @@ import RegattaRegistrationPage from './pages/RegattaRegistrationPage'
 import RegattaMapPage from './pages/RegattaMapPage'
 import RegattasPage from './pages/RegattasPage'
 import ClubsPage from './pages/ClubsPage'
+import ProtestsPage from './pages/ProtestsPage'
 import { PluginProvider } from './config/featureFlags'
 
 // Segnaposto temporaneo per la pagina profilo (evita errori se il file dedicato non esiste ancora)
@@ -46,6 +47,10 @@ function App() {
 
           <Route path="/map" element={<RegattaMapPage />} />
           <Route path="/regattas" element={<RegattasPage />} />
+          
+          {/* ⚖️ Rotta Bacheca Proteste */}
+          <Route path="/regattas/:regattaId/protests" element={<ProtestsPage />} />
+
           <Route path="/clubs" element={<ClubsPage />} />
 
           {/* Rotta Profilo Utente */}

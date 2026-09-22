@@ -195,7 +195,10 @@ export function RegattasPage() {
     try {
       setSelectedRegattaForEntries(regatta)
       setEntriesLoading(true)
-      const response = await axios.get(`${API_BASE_URL}/registrations/regatta/${regatta.id}/entries`)
+      const token = localStorage.getItem('access_token') || localStorage.getItem('token')
+      const response = await axios.get(`${API_BASE_URL}/registrations/regatta/${regatta.id}/entries`, {
+        headers: { Authorization: `Bearer ${token}` },
+      })
       setEntries(response.data.entries || [])
     } catch (error) {
       console.error('Failed to fetch entries:', error)

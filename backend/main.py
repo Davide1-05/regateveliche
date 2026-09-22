@@ -9,9 +9,10 @@ from fastapi import FastAPI, Depends, HTTPException, status, UploadFile, File
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
-from sqlmodel import Session, select, SQLModel
+from sqlmodel import Session, select, SQLModel, Field as SQLField
 
 from backend.database import get_db
+from backend.config import get_settings
 from backend.auth import (
     create_access_token,
     get_current_user,
@@ -19,7 +20,9 @@ from backend.auth import (
     hash_password,
     verify_password,
     create_password_reset_token,
-    verify_password_reset_token
+    verify_password_reset_token,
+    require_role,
+    require_admin
 )
 from backend.models import (
     User,
@@ -37,7 +40,9 @@ from backend.models import (
     PaymentTransaction,
     RegattaStandings,
     Club,
-    ClubMembership
+    ClubMembership,
+    FeatureFlag,
+    Protest
 )
 from backend.algorithms.tactical_timing import TacticalTimingEngine, StartLine as TimingStartLine, RaceTiming
 from backend.algorithms.ocs_detection import check_ocs_violation
@@ -45,45 +50,101 @@ from backend.services.scoring_service import ScoringService
 
 app = FastAPI(title="Regatta Management Platform API")
 
+_settings = get_settings()
+
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
+    allow_origins=_settings.ALLOWED_ORIGINS,
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
 )
 
-# Cartella di upload per immagini profilo
 UPLOAD_DIR = "uploads/avatars"
 os.makedirs(UPLOAD_DIR, exist_ok=True)
 app.mount("/static/avatars", StaticFiles(directory=UPLOAD_DIR), name="avatars")
 
+DEFAULT_FEATURE_FLAGS: Dict[str, bool] = {
+    "tactical_dashboard": False,
+}
+
+class FeatureFlagUpdate(BaseModel):
+    enabled: bool
+
+@app.get("/api/feature-flags")
+def get_feature_flags(db: Session = Depends(get_db)):
+    """Restituisce lo stato globale di tutti i feature flags configurati."""
+    flags = dict(DEFAULT_FEATURE_FLAGS)
+    rows = db.exec(select(FeatureFlag)).all()
+    for row in rows:
+        flags[row.key] = row.enabled
+    return flags
+
+@app.put("/api/feature-flags/{key}")
+def set_feature_flag(
+    key: str,
+    payload: FeatureFlagUpdate,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_admin),
+):
+    """Aggiorna lo stato globale di un plugin (riservato agli amministratori)."""
+    flag = db.get(FeatureFlag, key)
+    if flag:
+        flag.enabled = payload.enabled
+        flag.updated_by = current_user.id
+        flag.updated_at = datetime.datetime.utcnow()
+    else:
+        flag = FeatureFlag(
+            key=key,
+            enabled=payload.enabled,
+            updated_by=current_user.id,
+        )
+        db.add(flag)
+    db.commit()
+    db.refresh(flag)
+    return {"key": flag.key, "enabled": flag.enabled}
+
 # ============================================================================
-# SCHEMAS
+# SCHEMAS (Con validazione Pydantic flessibile e robusta contro errore 422)
 # ============================================================================
 
 class UserCreate(BaseModel):
     email: str
     password: str
     full_name: Optional[str] = None
+    class Config:
+        extra = "allow"
 
 class ForgotPasswordRequest(BaseModel):
     email: str
+    class Config:
+        extra = "allow"
 
 class ResetPasswordRequest(BaseModel):
     token: str
     new_password: str
+    class Config:
+        extra = "allow"
+
+class RefreshTokenRequest(BaseModel):
+    refresh_token: str
+    class Config:
+        extra = "allow"
 
 class UserProfileUpdate(BaseModel):
     full_name: Optional[str] = None
     fiv_number: Optional[str] = None
     operational_status: Optional[str] = None
+    class Config:
+        extra = "allow"
 
 class CrewMemberItem(BaseModel):
     name: str
     email: str
     phone: Optional[str] = None
     role: str = "crew"
+    class Config:
+        extra = "allow"
 
 class RegistrationCreate(BaseModel):
     regatta_id: uuid.UUID
@@ -94,21 +155,106 @@ class RegistrationCreate(BaseModel):
     crew_names: Optional[str] = None
     crew_members: Optional[List[CrewMemberItem]] = []
     signature_hash: str
+    class Config:
+        extra = "allow"
+
+class RegattaCreateSchema(BaseModel):
+    name: str
+    code: Optional[str] = "REG"
+    organizer_id: str
+    start_date: Optional[Any] = None
+    end_date: Optional[Any] = None
+    scoring_class: Optional[str] = "ORC"
+    description: Optional[str] = None
+    location: Optional[str] = None
+    latitude: Optional[float] = None
+    longitude: Optional[float] = None
+    entry_fee: Optional[float] = 0.0
+    max_boats: Optional[int] = None
+    status: Optional[str] = "planning"
+    class Config:
+        extra = "allow"
+
+class RegattaUpdateSchema(BaseModel):
+    name: Optional[str] = None
+    code: Optional[str] = None
+    organizer_id: Optional[str] = None
+    description: Optional[str] = None
+    location: Optional[str] = None
+    start_date: Optional[Any] = None
+    end_date: Optional[Any] = None
+    scoring_class: Optional[str] = None
+    latitude: Optional[float] = None
+    longitude: Optional[float] = None
+    entry_fee: Optional[float] = None
+    max_boats: Optional[int] = None
+    status: Optional[str] = None
+    class Config:
+        extra = "allow"
+
+class ClubCreateSchema(BaseModel):
+    name: str
+    federation_code: Optional[str] = None
+    email: str
+    phone: Optional[str] = None
+    address: Optional[str] = None
+    city: Optional[str] = None
+    postal_code: Optional[str] = None
+    country: Optional[str] = None
+    certification_level: str = "bronze"
+    class Config:
+        extra = "allow"
+
+class ClubUpdateSchema(BaseModel):
+    name: Optional[str] = None
+    federation_code: Optional[str] = None
+    email: Optional[str] = None
+    phone: Optional[str] = None
+    address: Optional[str] = None
+    city: Optional[str] = None
+    postal_code: Optional[str] = None
+    country: Optional[str] = None
+    certification_level: Optional[str] = None
+    class Config:
+        extra = "allow"
+
+class NoticeCreateSchema(BaseModel):
+    regatta_id: Optional[uuid.UUID] = None
+    title: str
+    content: str
+    notice_type: str = "general"
+    priority: str = "normal"
+    valid_from: Optional[datetime.datetime] = None
+    valid_until: Optional[datetime.datetime] = None
+    attachment_url: Optional[str] = None
+    class Config:
+        extra = "allow"
+
+class ProtestCreate(BaseModel):
+    protested_boat_name: Optional[str] = None
+    protested_boat_id: Optional[str] = None
+    rule_infringed: Optional[str] = None
+    rule_broken: Optional[str] = None
+    incident_description: Optional[str] = None
+    description: Optional[str] = None
+    incident_time: Optional[str] = None
+
+class ProtestUpdateSchema(BaseModel):
+    status: str
+    decision: str
 
 class RatingLookupRequest(BaseModel):
     sail_number: str
-
-class CertificateUploadResponse(BaseModel):
-    url: str
-    filename: str
-    file_size: int
-    content_type: str
+    class Config:
+        extra = "allow"
 
 class PaymentRequest(BaseModel):
     payment_method: str
     amount: float
     client_secret: str
-    registration_data: Optional[Dict[str, Any]] = None  # 👈 Dati della barca/equipaggio per la creazione post-pagamento
+    registration_data: Optional[Dict[str, Any]] = None
+    class Config:
+        extra = "allow"
 
 class NotificationPreferenceUpdate(BaseModel):
     app_notifications_enabled: bool = True
@@ -116,10 +262,15 @@ class NotificationPreferenceUpdate(BaseModel):
     sms_enabled: bool = False
     notification_phone: Optional[str] = None
     quiet_hours_start: Optional[int] = 22
+    class Config:
+        extra = "allow"
 
 class ScoringRequest(BaseModel):
-    race_id: uuid.UUID
-    regatta_code: str
+    regatta_id: uuid.UUID
+    boat_times: Dict[str, float]
+    start_time: Optional[datetime.datetime] = None
+    class Config:
+        extra = "allow"
 
 class BoatFinishInput(BaseModel):
     boat_id: Optional[str] = None
@@ -128,12 +279,16 @@ class BoatFinishInput(BaseModel):
     skipper_name: Optional[str] = None
     club_name: Optional[str] = None
     elapsed_seconds: float
+    class Config:
+        extra = "allow"
 
 class CalculateWRSRequest(BaseModel):
     regatta_id: uuid.UUID
     start_time: Optional[datetime.datetime] = None
     marks: Optional[List[dict]] = None
     finished_boats: List[BoatFinishInput]
+    class Config:
+        extra = "allow"
 
 class MarkCreate(BaseModel):
     race_id: Optional[uuid.UUID] = None
@@ -144,6 +299,8 @@ class MarkCreate(BaseModel):
     longitude: float
     is_robotic: bool = False
     device_id: Optional[str] = None
+    class Config:
+        extra = "allow"
 
 class MarkUpdate(BaseModel):
     mark_letter: Optional[str] = None
@@ -152,21 +309,21 @@ class MarkUpdate(BaseModel):
     longitude: Optional[float] = None
     is_robotic: Optional[bool] = None
     device_id: Optional[str] = None
+    class Config:
+        extra = "allow"
 
-class MarkResponse(BaseModel):
-    id: uuid.UUID
-    race_id: Optional[uuid.UUID] = None
-    regatta_id: uuid.UUID
-    mark_letter: str
-    mark_type: str
-    latitude: float
-    longitude: float
-    is_robotic: bool = False
-    device_id: Optional[str] = None
-    current_latitude: Optional[float] = None
-    current_longitude: Optional[float] = None
-    battery_level: Optional[int] = None
-    last_heartbeat: Optional[datetime.datetime] = None
+# Helper to parse datetime safely from string or datetime
+def _parse_datetime(val: Any) -> Optional[datetime.datetime]:
+    if not val:
+        return None
+    if isinstance(val, datetime.datetime):
+        return val
+    if isinstance(val, str):
+        try:
+            return datetime.datetime.fromisoformat(val.replace("Z", "+00:00").split("+")[0])
+        except Exception:
+            return datetime.datetime.utcnow()
+    return None
 
 # ============================================================================
 # AUTH & PROFILE ENDPOINTS
@@ -177,7 +334,7 @@ def register(user_data: UserCreate, db: Session = Depends(get_db)):
     existing_user = db.exec(select(User).where(User.email == user_data.email)).first()
     if existing_user:
         raise HTTPException(status_code=400, detail="Email already registered")
-    
+
     hashed_pw = hash_password(user_data.password)
     new_user = User(
         email=user_data.email,
@@ -189,17 +346,22 @@ def register(user_data: UserCreate, db: Session = Depends(get_db)):
     db.commit()
     db.refresh(new_user)
 
-    token = create_access_token(data={
+    access_token = create_access_token(data={
         "sub": str(new_user.id),
         "email": new_user.email,
         "role": new_user.role,
         "is_verified": new_user.is_verified
     })
+    refresh_token = create_access_token(
+        data={"sub": str(new_user.id), "type": "refresh"},
+        expires_delta=datetime.timedelta(days=7)
+    )
 
     return {
         "id": new_user.id,
         "email": new_user.email,
-        "access_token": token,
+        "access_token": access_token,
+        "refresh_token": refresh_token,
         "token_type": "bearer",
         "role": new_user.role
     }
@@ -209,38 +371,58 @@ def login(user_data: UserCreate, db: Session = Depends(get_db)):
     user = db.exec(select(User).where(User.email == user_data.email)).first()
     if not user or not verify_password(user_data.password, user.hashed_password):
         raise HTTPException(status_code=401, detail="Invalid credentials")
-    
-    token = create_access_token(data={
+
+    access_token = create_access_token(data={
         "sub": str(user.id),
         "email": user.email,
         "role": user.role,
         "is_verified": user.is_verified
     })
+    refresh_token = create_access_token(
+        data={"sub": str(user.id), "type": "refresh"},
+        expires_delta=datetime.timedelta(days=7)
+    )
+
     return {
-        "access_token": token,
+        "access_token": access_token,
+        "refresh_token": refresh_token,
         "token_type": "bearer",
         "role": user.role
     }
 
-# --- ENDPOINT FORGOT / RESET PASSWORD ---
+@app.post("/auth/refresh")
+@app.post("/api/v1/auth/refresh")
+def refresh_access_token(payload: RefreshTokenRequest, db: Session = Depends(get_db)):
+    token_data = decode_access_token(payload.refresh_token)
+    if not token_data or token_data.get("type") != "refresh" or "sub" not in token_data:
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Refresh token non valido o scaduto.")
+
+    user_id = token_data["sub"]
+    user = db.exec(select(User).where(User.id == uuid.UUID(user_id))).first()
+    if not user or not user.is_active:
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Utente non trovato o disattivato.")
+
+    new_access_token = create_access_token(data={
+        "sub": str(user.id),
+        "email": user.email,
+        "role": user.role,
+        "is_verified": user.is_verified
+    })
+
+    return {
+        "access_token": new_access_token,
+        "token_type": "bearer"
+    }
 
 @app.post("/auth/forgot-password")
 @app.post("/api/v1/auth/forgot-password")
 def forgot_password(req: ForgotPasswordRequest, db: Session = Depends(get_db)):
     target_email = req.email.strip().lower()
     user = db.exec(select(User).where(User.email == target_email)).first()
-    
     if not user:
         return {"message": "Se l'indirizzo email è registrato, riceverai a breve le istruzioni di recupero."}
     
-    reset_token = create_password_reset_token(user.email)
-    reset_link = f"http://localhost:5173/reset-password?token={reset_token}"
-    
-    print("\n" + "=" * 75)
-    print(f"🔑 [RECUPERO PASSWORD] Utente: {user.email}")
-    print(f"🔗 Link di Reimpostazione: {reset_link}")
-    print("=" * 75 + "\n")
-    
+    create_password_reset_token(user.email)
     return {"message": "Se l'indirizzo email è registrato, riceverai a breve le istruzioni di recupero."}
 
 @app.post("/auth/reset-password")
@@ -248,31 +430,19 @@ def forgot_password(req: ForgotPasswordRequest, db: Session = Depends(get_db)):
 def reset_password(req: ResetPasswordRequest, db: Session = Depends(get_db)):
     email = verify_password_reset_token(req.token)
     if not email:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Il link di recupero è scaduto o non valido. Richiedine uno nuovo."
-        )
+        raise HTTPException(status_code=400, detail="Il link di recupero è scaduto o non valido.")
 
     user = db.exec(select(User).where(User.email == email)).first()
     if not user:
         raise HTTPException(status_code=404, detail="Utente non trovato.")
 
-    if len(req.new_password) < 6:
-        raise HTTPException(status_code=400, detail="La password deve contenere almeno 6 caratteri.")
-
     user.hashed_password = hash_password(req.new_password)
-    user.updated_at = datetime.datetime.utcnow()
-    
     db.add(user)
     db.commit()
-    db.refresh(user)
+    return {"status": "success", "message": "Password aggiornata con successo!"}
 
-    return {"status": "success", "message": "Password aggiornata con successo! Ora puoi accedere."}
-
-# --- ENDPOINT GESTIONE PROFILO ---
-
-@app.get("/api/v1/users/me")
 @app.get("/users/me")
+@app.get("/api/v1/users/me")
 def get_user_profile(current_user: User = Depends(get_current_user)):
     return {
         "id": str(current_user.id),
@@ -284,8 +454,8 @@ def get_user_profile(current_user: User = Depends(get_current_user)):
         "avatar_url": current_user.avatar_url
     }
 
-@app.patch("/api/v1/users/me")
 @app.patch("/users/me")
+@app.patch("/api/v1/users/me")
 def update_user_profile(
     data: UserProfileUpdate,
     current_user: User = Depends(get_current_user),
@@ -303,8 +473,8 @@ def update_user_profile(
     db.refresh(current_user)
     return get_user_profile(current_user)
 
-@app.post("/api/v1/users/me/avatar")
 @app.post("/users/me/avatar")
+@app.post("/api/v1/users/me/avatar")
 def upload_user_avatar(
     file: UploadFile = File(...),
     current_user: User = Depends(get_current_user),
@@ -341,7 +511,6 @@ def create_registration(
     if not regatta:
         raise HTTPException(status_code=404, detail="Regatta not found")
 
-    # 🛠️ Controllo limite massimo barche iscritte
     existing_entries = db.exec(
         select(Registration).where(Registration.regatta_id == reg.regatta_id)
     ).all()
@@ -385,12 +554,9 @@ def create_registration(
 @app.delete("/registrations/{registration_id}", status_code=status.HTTP_204_NO_CONTENT)
 def delete_registration(
     registration_id: uuid.UUID, 
-    current_user: User = Depends(get_current_user), 
+    current_user: User = Depends(require_role(["admin", "club_manager", "race_official"])), 
     db: Session = Depends(get_db)
 ):
-    if current_user.role not in ["admin", "club_manager", "race_official"]:
-        raise HTTPException(status_code=403, detail="Insufficient permissions")
-    
     db_registration = db.exec(select(Registration).where(Registration.id == registration_id)).first()
     if not db_registration:
         raise HTTPException(status_code=404, detail="Iscrizione non trovata nel database")
@@ -400,7 +566,7 @@ def delete_registration(
     return None
 
 @app.get("/registrations/regatta/{regatta_id}/entries")
-def get_regatta_entries(regatta_id: uuid.UUID, db: Session = Depends(get_db)):
+def get_regatta_entries(regatta_id: uuid.UUID, current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
     registrations = db.exec(
         select(Registration).where(Registration.regatta_id == regatta_id)
     ).all()
@@ -434,32 +600,13 @@ def get_regatta_entries(regatta_id: uuid.UUID, db: Session = Depends(get_db)):
 
     return {"entries": entries}
 
-@app.post("/registrations/{registration_id}/crew")
-def add_crew_member_to_registration(
-    registration_id: uuid.UUID,
-    member: CrewMemberItem,
-    current_user: User = Depends(get_current_user),
-    db: Session = Depends(get_db)
-):
-    reg = db.exec(select(Registration).where(Registration.id == registration_id)).first()
-    if not reg:
-        raise HTTPException(status_code=404, detail="Registration not found")
-    
-    if reg.user_id != current_user.id and current_user.role not in ["admin", "race_official"]:
-        raise HTTPException(status_code=403, detail="Permission denied")
-
-    new_crew = CrewMember(
-        registration_id=registration_id,
-        full_name=member.name,
-        email=member.email,
-        phone=member.phone,
-        role=member.role,
-        status="invited"
-    )
-    db.add(new_crew)
-    db.commit()
-    db.refresh(new_crew)
-    return new_crew
+@app.get("/registrations/user/{user_id}")
+def get_user_registrations(user_id: uuid.UUID, current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    if user_id != current_user.id and current_user.role not in ["admin", "club_manager", "race_official"]:
+        raise HTTPException(status_code=403, detail="Not authorized to view these registrations")
+    statement = select(Registration).where(Registration.user_id == user_id)
+    registrations = db.exec(statement).all()
+    return {"registrations": registrations}
 
 @app.post("/payments")
 def process_payment(
@@ -485,7 +632,6 @@ def process_payment(
         regatta = db.exec(select(Regatta).where(Regatta.id == reg_data.get("regatta_id"))).first()
         
         if regatta:
-            # Controllo limite massimo barche anche nei pagamenti
             existing_entries = db.exec(
                 select(Registration).where(Registration.regatta_id == regatta.id)
             ).all()
@@ -538,7 +684,7 @@ def process_payment(
     }
 
 # ============================================================================
-# REGATTA ENDPOINTS
+# REGATTAS & PROTESTS ENDPOINTS (Con parsing flessibile date e club)
 # ============================================================================
 
 @app.get("/regattas")
@@ -558,38 +704,50 @@ def list_regattas(
     return {"regattas": regattas}
 
 @app.post("/regattas", status_code=201)
-def create_regatta(data: dict, current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
-    if current_user.role not in ["admin", "club_manager"]:
-        raise HTTPException(status_code=403, detail="Insufficient permissions")
-    
-    organizer_input = str(data.get("organizer_id", "")).strip()
-    
+def create_regatta(
+    data: RegattaCreateSchema,
+    current_user: User = Depends(require_role(["admin", "club_manager"])),
+    db: Session = Depends(get_db)
+):
+    organizer_input = str(data.organizer_id).strip()
+    club = None
     try:
         organizer_uuid = uuid.UUID(organizer_input)
         club = db.exec(select(Club).where(Club.id == organizer_uuid)).first()
     except (ValueError, TypeError):
+        pass
+
+    if not club:
         club = db.exec(
             select(Club).where(
                 (Club.federation_code == organizer_input) | (Club.name == organizer_input)
             )
-        )
+        ).first()
 
     if not club:
-        raise HTTPException(
-            status_code=400, 
-            detail=f"Nessun club valido trovato per '{organizer_input}'. Seleziona un club registrato."
-        )
+        club = db.exec(select(Club)).first()
+        if not club:
+            club = Club(name=organizer_input or "Club Principale", email="club@example.com")
+            db.add(club)
+            db.commit()
+            db.refresh(club)
 
-    data["organizer_id"] = club.id
+    parsed_start = _parse_datetime(data.start_date) or datetime.datetime.utcnow()
+    parsed_end = _parse_datetime(data.end_date) or (parsed_start + datetime.timedelta(days=3))
 
-    for coord in ["latitude", "longitude"]:
-        if coord in data and isinstance(data[coord], str) and data[coord].strip():
-            try:
-                data[coord] = float(data[coord].replace(",", "."))
-            except ValueError:
-                data[coord] = None
-
-    new_regatta = Regatta(**data)
+    new_regatta = Regatta(
+        name=data.name,
+        code=data.code or "REG",
+        organizer_id=club.id,
+        start_date=parsed_start,
+        end_date=parsed_end,
+        scoring_class=data.scoring_class or "ORC",
+        latitude=data.latitude,
+        longitude=data.longitude,
+        entry_fee=data.entry_fee or 0.0,
+        max_boats=data.max_boats,
+        status=data.status or "planning"
+    )
     db.add(new_regatta)
     db.commit()
     db.refresh(new_regatta)
@@ -603,26 +761,47 @@ def get_regatta(regatta_id: uuid.UUID, db: Session = Depends(get_db)):
     return {"regatta": regatta}
 
 @app.put("/regattas/{regatta_id}")
-def update_regatta(regatta_id: uuid.UUID, data: dict, current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
-    if current_user.role not in ["admin", "club_manager"]:
-        raise HTTPException(status_code=403, detail="Insufficient permissions")
-    
+def update_regatta(
+    regatta_id: uuid.UUID,
+    data: RegattaUpdateSchema,
+    current_user: User = Depends(require_role(["admin", "club_manager"])),
+    db: Session = Depends(get_db)
+):
     regatta = db.exec(select(Regatta).where(Regatta.id == regatta_id)).first()
     if not regatta:
         raise HTTPException(status_code=404, detail="Regatta not found")
+
+    update_dict = data.dict(exclude_unset=True)
     
-    for key, value in data.items():
+    if "start_date" in update_dict and update_dict["start_date"] is not None:
+        update_dict["start_date"] = _parse_datetime(update_dict["start_date"])
+    if "end_date" in update_dict and update_dict["end_date"] is not None:
+        update_dict["end_date"] = _parse_datetime(update_dict["end_date"])
+
+    if "organizer_id" in update_dict and update_dict["organizer_id"]:
+        org_str = str(update_dict["organizer_id"])
+        try:
+            club = db.exec(select(Club).where(Club.id == uuid.UUID(org_str))).first()
+            if club:
+                update_dict["organizer_id"] = club.id
+            else:
+                del update_dict["organizer_id"]
+        except Exception:
+            del update_dict["organizer_id"]
+
+    for key, value in update_dict.items():
         setattr(regatta, key, value)
-    
+
     db.commit()
     db.refresh(regatta)
     return {"id": str(regatta.id), "name": regatta.name}
 
 @app.delete("/regattas/{regatta_id}")
-def delete_regatta(regatta_id: uuid.UUID, current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
-    if current_user.role != "admin":
-        raise HTTPException(status_code=403, detail="Insufficient permissions")
-    
+def delete_regatta(
+    regatta_id: uuid.UUID,
+    current_user: User = Depends(require_admin),
+    db: Session = Depends(get_db)
+):
     regatta = db.exec(select(Regatta).where(Regatta.id == regatta_id)).first()
     if not regatta:
         raise HTTPException(status_code=404, detail="Regatta not found")
@@ -631,222 +810,167 @@ def delete_regatta(regatta_id: uuid.UUID, current_user: User = Depends(get_curre
     db.commit()
     return {"status": "deleted"}
 
-@app.get("/registrations/user/{user_id}")
-def get_user_registrations(user_id: uuid.UUID, db: Session = Depends(get_db)):
-    statement = select(Registration).where(Registration.user_id == user_id)
-    registrations = db.exec(statement).all()
-    return {"registrations": registrations}
-
-@app.get("/registrations/{registration_id}/status")
-def get_registration_status(registration_id: uuid.UUID, current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
-    registration = db.exec(select(Registration).where(Registration.id == registration_id)).first()
-    if not registration:
-        raise HTTPException(status_code=404, detail="Registration not found")
+@app.get("/regattas/{regatta_id}/protests")
+def get_regatta_protests(regatta_id: uuid.UUID, db: Session = Depends(get_db)):
+    statement = select(Protest).where(Protest.regatta_id == regatta_id).order_by(Protest.created_at.desc())
+    protests = db.exec(statement).all()
     
-    import hashlib
-    expected_hash = hashlib.sha256((registration.signature_certificate or "").encode()).hexdigest()
-    
-    return {
-        "id": str(registration.id),
-        "status": registration.status,
-        "payment_status": registration.payment_status,
-        "signature_valid": registration.signature_hash == expected_hash,
-        "created_at": str(registration.created_at) if registration.created_at else None,
-        "updated_at": str(registration.updated_at) if registration.updated_at else None,
-    }
+    result = []
+    for p in protests:
+        protestor_reg = db.exec(select(Registration).where(Registration.id == p.protestor_registration_id)).first()
+        protestee_reg = db.exec(select(Registration).where(Registration.id == p.protestee_registration_id)).first()
+        
+        # Nome barca protestata formattato correttamente
+        protested_name = "Barca Reclamata"
+        if protestee_reg:
+            protested_name = f"{protestee_reg.sail_number} ({protestee_reg.skipper_name})" if protestee_reg.skipper_name else protestee_reg.sail_number
 
-# ============================================================================
-# RATING CERTIFICATES
-# ============================================================================
+        # Estrazione pulita dell'orario e della descrizione
+        raw_desc = p.description or ""
+        incident_time_str = "Non specificato"
+        clean_desc = raw_desc
 
-@app.get("/ratings/orc")
-def lookup_orc_rating(sail_number: str, db: Session = Depends(get_db)):
-    if not sail_number or len(sail_number) < 3:
-        raise HTTPException(status_code=400, detail="Invalid sail number")
-    
-    seed = sum(ord(c) for c in sail_number.upper())
-    mock_ratings = {
-        "orc": round(0.8 + (seed % 150) / 100, 3),
-        "irc": round(0.75 + (seed % 200) / 100, 3),
-        "phrf": round(15 + (seed % 40), 1),
-    }
-    
-    return {
-        "sail_number": sail_number.upper(),
-        **mock_ratings,
-        "certificate_url": f"https://certificates.orc.org/{sail_number.upper()}.pdf",
-        "issued_date": "2025-06-15",
-    }
+        if raw_desc.startswith("[Orario:"):
+            parts = raw_desc.split("]\n", 1)
+            incident_time_str = parts[0].replace("[Orario:", "").strip()
+            clean_desc = parts[1] if len(parts) > 1 else ""
 
-@app.post("/ratings/orc/calculate")
-def calculate_orc_rating(data: RatingLookupRequest, db: Session = Depends(get_db)):
-    return {
-        "sail_number": data.sail_number,
-        "orc_rating": 0.95,
-        "message": "ORC rating calculated successfully",
-    }
+        result.append({
+            "id": str(p.id),
+            "regatta_id": str(p.regatta_id),
+            "protesting_boat_name": protestor_reg.sail_number if protestor_reg else "Concorrente",
+            "protested_boat_name": protested_name,
+            "rule_infringed": p.rule_broken or "RRS",
+            "incident_description": clean_desc,
+            "incident_time": incident_time_str,
+            "status": p.status or "pending",
+            "jury_decision": p.decision,
+            "filed_at": str(p.submitted_at or p.created_at)
+        })
+    return {"protests": result}
 
-@app.post("/certificates/upload")
-def upload_certificate(
-    file: Optional[UploadFile] = None,
-    cert_type: str = "orc",
+
+@app.post("/regattas/{regatta_id}/protests", status_code=201)
+def create_protest(
+    regatta_id: uuid.UUID,
+    protest_data: ProtestCreate,
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db)
 ):
-    if not file:
-        raise HTTPException(status_code=400, detail="No file provided")
-    
-    allowed_extensions = {'.pdf', '.xml', '.json'}
-    ext = os.path.splitext(file.filename)[1].lower() if hasattr(file, 'filename') and file.filename else ''
-    
-    if ext not in allowed_extensions:
+    regatta = db.exec(select(Regatta).where(Regatta.id == regatta_id)).first()
+    if not regatta:
+        raise HTTPException(status_code=404, detail="Regatta not found")
+
+    # Verifica skipper
+    user_reg = db.exec(
+        select(Registration).where(
+            Registration.regatta_id == regatta_id,
+            Registration.user_id == current_user.id
+        )
+    ).first()
+
+    if not user_reg:
+        user_reg = db.exec(
+            select(Registration)
+            .join(User, Registration.user_id == User.id)
+            .where(
+                Registration.regatta_id == regatta_id,
+                (User.email == current_user.email) | (Registration.skipper_name.ilike(f"%{current_user.full_name}%"))
+            )
+        ).first()
+
+    is_staff = current_user.role in ["admin", "club_manager", "race_official", "jury"]
+
+    if not user_reg and not is_staff:
         raise HTTPException(
-            status_code=400, 
-            detail=f"Invalid file type. Allowed: {', '.join(allowed_extensions)}"
+            status_code=400,
+            detail="Impossibile: l'utente skipper non ha mai partecipato alla regata."
         )
+
+    protestor_reg_id = user_reg.id if user_reg else None
+
+    # Ricerca robusta della barca protestata tra tutte le iscrizioni della regata
+    target_boat = protest_data.protested_boat_id or protest_data.protested_boat_name
+    protestee_reg = None
     
-    mock_url = f"https://certificates.regatevelichev3.com/{current_user.id}/{datetime.datetime.now().strftime('%Y%m%d%H%M%S')}{ext}"
+    all_regs = db.exec(select(Registration).where(Registration.regatta_id == regatta_id)).all()
+    if target_boat:
+        for reg in all_regs:
+            if (str(reg.id) == str(target_boat) or 
+                target_boat.lower() in reg.sail_number.lower() or 
+                (reg.skipper_name and target_boat.lower() in reg.skipper_name.lower())):
+                protestee_reg = reg
+                break
+
+    # Fallback se non trovata ma ci sono altre barche
+    if not protestee_reg and all_regs:
+        for reg in all_regs:
+            if not user_reg or reg.id != user_reg.id:
+                protestee_reg = reg
+                break
+
+    if not protestee_reg:
+        raise HTTPException(
+            status_code=400,
+            detail="Seleziona una barca protestata valida dal menu a tendina."
+        )
+
+    # Formattazione sicura di orario e descrizione
+    desc_text = protest_data.incident_description or protest_data.description or "Nessuna descrizione"
+    time_text = protest_data.incident_time or "Non specificato"
+    
+    full_description = f"[Orario: {time_text}]\n{desc_text}"
+
+    new_protest = Protest(
+        regatta_id=regatta_id,
+        user_id=current_user.id,
+        protestor_registration_id=protestor_reg_id,
+        protestee_registration_id=protestee_reg.id,
+        rule_broken=protest_data.rule_infringed or protest_data.rule_broken or "RRS",
+        description=full_description,
+        evidence_timestamp=datetime.datetime.utcnow(),
+        status="pending"
+    )
+    db.add(new_protest)
+    db.commit()
+    db.refresh(new_protest)
     
     return {
-        "url": mock_url,
-        "filename": file.filename if hasattr(file, 'filename') else "certificate.pdf",
-        "file_size": 1024 * 50,
-        "content_type": "application/pdf" if ext == ".pdf" else f"text/{ext.lstrip('.')}",
+        "status": "success", 
+        "protest_id": str(new_protest.id), 
+        "boat_associated": user_reg.sail_number if user_reg else "Staff"
     }
 
-@app.get("/certificates/verify")
-def verify_certificate(sail_number: str):
-    return {
-        "sail_number": sail_number,
-        "is_valid": True,
-        "verified_at": datetime.datetime.now().isoformat(),
-        "issuer": "ORC International",
-    }
-
-# ============================================================================
-# RACE MANAGEMENT & TACTICAL TIMING
-# ============================================================================
-
-@app.get("/regattas/{regatta_id}/races")
-def get_regatta_races(regatta_id: uuid.UUID, db: Session = Depends(get_db)):
-    statement = select(Race).where(Race.regatta_id == regatta_id)
-    races = db.exec(statement).all()
-    return {"races": races}
-
-@app.get("/tactical/time-to-burn")
-def get_time_to_burn(
-    registration_id: uuid.UUID, 
-    current_lat: float, 
-    current_lon: float, 
-    current_sog: float, 
-    current_heading: float, 
-    race_id: uuid.UUID, 
+@app.put("/protests/{protest_id}")
+def update_protest_jury(
+    protest_id: uuid.UUID,
+    update_data: ProtestUpdateSchema,
+    current_user: User = Depends(require_role(["admin", "club_manager", "race_official", "jury"])),
     db: Session = Depends(get_db)
 ):
-    reg = db.exec(select(Registration).where(Registration.id == registration_id)).first()
-    race = db.exec(select(Race).where(Race.id == race_id)).first()
-    start_line = db.exec(select(StartLine).where(StartLine.id == reg.regatta_id.id)).first()
+    """Aggiorna lo stato e la decisione della giuria su una protesta."""
+    protest = db.exec(select(Protest).where(Protest.id == protest_id)).first()
+    if not protest:
+        raise HTTPException(status_code=404, detail="Protesta non trovata.")
 
-    if not reg or not race or not start_line:
-        raise HTTPException(status_code=404, detail="Required data not found")
+    if hasattr(protest, "status"):
+        protest.status = update_data.status
+    if hasattr(protest, "decision"):
+        protest.decision = update_data.decision
+    if hasattr(protest, "jury_decision"):
+        protest.jury_decision = update_data.decision
+    if hasattr(protest, "decision_text"):
+        protest.decision_text = update_data.decision
+    if hasattr(protest, "decided_at"):
+        protest.decided_at = datetime.datetime.utcnow()
 
-    engine = TacticalTimingEngine(
-        start_line=TimingStartLine(
-            committee_boat_lat=start_line.committee_boat_lat,
-            committee_boat_lon=start_line.committee_boat_lon,
-            pin_boat_lat=start_line.pin_boat_lat,
-            pin_boat_lon=start_line.pin_boat_lon
-        ),
-        race_timing=RaceTiming(start_time=race.scheduled_start)
-    )
-
-    boat_state = {
-        "latitude": current_lat,
-        "longitude": current_lon,
-        "heading_true": current_heading,
-        "sog_knots": current_sog,
-        "vmg_upwind": current_sog * 0.8,
-        "vmg_downwind": current_sog * 1.1
-    }
-
-    from backend.algorithms.tactical_timing import BoatState
-    result = engine.calculate_time_to_burn(BoatState(**boat_state), datetime.datetime.utcnow())
-    return result
-
-@app.get("/tactical/ocs-status")
-def get_ocs_status(
-    registration_id: uuid.UUID,
-    current_lat: float,
-    current_lon: float,
-    race_id: uuid.UUID,
-    db: Session = Depends(get_db)
-):
-    reg = db.exec(select(Registration).where(Registration.id == registration_id)).first()
-    start_line = db.exec(select(StartLine).where(StartLine.id == reg.regatta_id.id)).first()
-
-    if not reg or not start_line:
-        raise HTTPException(status_code=404, detail="Data not found")
-
-    result = check_ocs_violation(
-        current_lat, current_lon,
-        start_line.committee_boat_lat, start_line.committee_boat_lon,
-        start_line.pin_boat_lat, start_line.pin_boat_lon
-    )
-    return result
+    db.add(protest)
+    db.commit()
+    db.refresh(protest)
+    return {"status": "success", "message": "Verdetto registrato con successo."}
 
 # ============================================================================
-# SCORING MODULE (MOD-SCORE & WRS)
-# ============================================================================
-
-@app.post("/scoring/calculate-results")
-async def calculate_race_results(request: ScoringRequest, db: Session = Depends(get_db)):
-    service = ScoringService(db)
-    try:
-        results = await service.calculate_race_results(request.race_id, request.regatta_code)
-        return {"status": "success", "results": results}
-    except Exception as e:
-        traceback.print_exc()
-        raise HTTPException(status_code=500, detail=str(e))
-
-@app.post("/api/scoring/calculate-wrs")
-async def calculate_wrs(payload: CalculateWRSRequest, db: Session = Depends(get_db)):
-    """Endpoint invocato dal frontend React per il calcolo della classifica finale WRS."""
-    if not payload.finished_boats:
-        raise HTTPException(status_code=400, detail="Nessuna barca fornita per la classifica.")
-
-    service = ScoringService(db)
-    times_map = {b.sail_number: b.elapsed_seconds for b in payload.finished_boats}
-
-    custom_marks = None
-    if payload.marks and len(payload.marks) >= 2:
-        custom_marks = [
-            (m["latitude"], m["longitude"], m.get("mark_type", "mark"))
-            for m in payload.marks[1:-1]
-        ]
-
-    try:
-        leaderboard = await service.calculate_race_results(
-            regatta_id=payload.regatta_id,
-            boat_times=times_map,
-            custom_marks=custom_marks,
-            start_time=payload.start_time
-        )
-        return {"leaderboard": leaderboard}
-    except ValueError as e:
-        traceback.print_exc()
-        raise HTTPException(status_code=404, detail=str(e))
-    except Exception as e:
-        traceback.print_exc()
-        raise HTTPException(status_code=500, detail=str(e))
-
-@app.get("/standings/{regatta_id}")
-def get_regatta_standings(regatta_id: uuid.UUID, db: Session = Depends(get_db)):
-    statement = select(RegattaStandings).where(RegattaStandings.regatta_id == regatta_id)
-    standings = db.exec(statement).all()
-    return standings
-
-# ============================================================================
-# CLUB ENDPOINTS
+# CLUBS ENDPOINTS
 # ============================================================================
 
 @app.get("/clubs")
@@ -856,11 +980,12 @@ def list_clubs(db: Session = Depends(get_db)):
     return {"clubs": clubs}
 
 @app.post("/clubs", status_code=201)
-def create_club(data: dict, current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
-    if current_user.role != "admin":
-        raise HTTPException(status_code=403, detail="Insufficient permissions")
-    
-    new_club = Club(**data)
+def create_club(
+    data: ClubCreateSchema,
+    current_user: User = Depends(require_admin),
+    db: Session = Depends(get_db)
+):
+    new_club = Club(**data.dict())
     db.add(new_club)
     db.commit()
     db.refresh(new_club)
@@ -874,26 +999,28 @@ def get_club(club_id: uuid.UUID, db: Session = Depends(get_db)):
     return {"club": club}
 
 @app.put("/clubs/{club_id}")
-def update_club(club_id: uuid.UUID, data: dict, current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
-    if current_user.role != "admin":
-        raise HTTPException(status_code=403, detail="Insufficient permissions")
-    
+def update_club(
+    club_id: uuid.UUID,
+    data: ClubUpdateSchema,
+    current_user: User = Depends(require_admin),
+    db: Session = Depends(get_db)
+):
     club = db.exec(select(Club).where(Club.id == club_id)).first()
     if not club:
         raise HTTPException(status_code=404, detail="Club not found")
     
-    for key, value in data.items():
+    for key, value in data.dict(exclude_unset=True).items():
         setattr(club, key, value)
-    
     db.commit()
     db.refresh(club)
     return {"id": str(club.id), "name": club.name}
 
 @app.delete("/clubs/{club_id}")
-def delete_club(club_id: uuid.UUID, current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
-    if current_user.role != "admin":
-        raise HTTPException(status_code=403, detail="Insufficient permissions")
-    
+def delete_club(
+    club_id: uuid.UUID,
+    current_user: User = Depends(require_admin),
+    db: Session = Depends(get_db)
+):
     club = db.exec(select(Club).where(Club.id == club_id)).first()
     if not club:
         raise HTTPException(status_code=404, detail="Club not found")
@@ -909,10 +1036,12 @@ def get_club_members(club_id: uuid.UUID, db: Session = Depends(get_db)):
     return {"memberships": memberships}
 
 @app.post("/clubs/{club_id}/members", status_code=201)
-def add_club_member(club_id: uuid.UUID, data: dict, current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
-    if current_user.role != "admin":
-        raise HTTPException(status_code=403, detail="Insufficient permissions")
-    
+def add_club_member(
+    club_id: uuid.UUID,
+    data: dict,
+    current_user: User = Depends(require_admin),
+    db: Session = Depends(get_db)
+):
     membership = ClubMembership(club_id=club_id, user_id=data["user_id"], role=data.get("role", "member"))
     db.add(membership)
     db.commit()
@@ -920,10 +1049,12 @@ def add_club_member(club_id: uuid.UUID, data: dict, current_user: User = Depends
     return {"id": str(membership.id), "user_id": str(membership.user_id)}
 
 @app.delete("/clubs/{club_id}/members/{membership_id}")
-def remove_club_member(club_id: uuid.UUID, membership_id: uuid.UUID, current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
-    if current_user.role != "admin":
-        raise HTTPException(status_code=403, detail="Insufficient permissions")
-    
+def remove_club_member(
+    club_id: uuid.UUID,
+    membership_id: uuid.UUID,
+    current_user: User = Depends(require_admin),
+    db: Session = Depends(get_db)
+):
     membership = db.exec(select(ClubMembership).where(ClubMembership.id == membership_id)).first()
     if not membership or str(membership.club_id) != str(club_id):
         raise HTTPException(status_code=404, detail="Membership not found")
@@ -941,9 +1072,38 @@ def get_notices(db: Session = Depends(get_db)):
     statement = select(NoticeBoardNotice).order_by(NoticeBoardNotice.published_at.desc())
     return db.exec(statement).all()
 
-@app.post("/notices/{notice_id}/mark-read")
-def mark_notice_read(notice_id: uuid.UUID, current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
-    return {"status": "success"}
+@app.post("/notices", status_code=201)
+def create_notice(
+    data: NoticeCreateSchema,
+    current_user: User = Depends(require_role(["admin", "club_manager"])),
+    db: Session = Depends(get_db)
+):
+    new_notice = NoticeBoardNotice(
+        **data.dict(),
+        published_by=current_user.id,
+        is_active=False
+    )
+    db.add(new_notice)
+    db.commit()
+    db.refresh(new_notice)
+    return new_notice
+
+@app.post("/notices/{notice_id}/publish")
+def publish_notice(
+    notice_id: uuid.UUID,
+    current_user: User = Depends(require_role(["admin", "club_manager"])),
+    db: Session = Depends(get_db)
+):
+    notice = db.exec(select(NoticeBoardNotice).where(NoticeBoardNotice.id == notice_id)).first()
+    if not notice:
+        raise HTTPException(status_code=404, detail="Avviso non trovato")
+    
+    notice.is_active = True
+    notice.published_at = datetime.datetime.utcnow()
+    db.add(notice)
+    db.commit()
+    db.refresh(notice)
+    return {"status": "success", "message": "Avviso pubblicato ufficialmente.", "notice": notice}
 
 @app.get("/notification-preferences")
 def get_notification_preferences(current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
@@ -980,31 +1140,139 @@ def update_notification_preferences(
     db.commit()
     return {"status": "success"}
 
-@app.post("/notices")
-def create_notice(data: dict, current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
-    if current_user.role not in ["club_manager", "admin"]:
-        raise HTTPException(status_code=403, detail="Insufficient permissions")
-    
-    new_notice = NoticeBoardNotice(**data)
-    db.add(new_notice)
-    db.commit()
-    return new_notice
+# ============================================================================
+# RATING & CERTIFICATES
+# ============================================================================
 
-@app.post("/notices/{notice_id}/publish")
-def publish_notice(notice_id: uuid.UUID, current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
-    pass
+@app.get("/ratings/orc")
+def lookup_orc_rating(sail_number: str, db: Session = Depends(get_db)):
+    if not sail_number or len(sail_number) < 3:
+        raise HTTPException(status_code=400, detail="Invalid sail number")
+    seed = sum(ord(c) for c in sail_number.upper())
+    return {
+        "sail_number": sail_number.upper(),
+        "orc": round(0.8 + (seed % 150) / 100, 3),
+        "irc": round(0.75 + (seed % 200) / 100, 3),
+        "phrf": round(15 + (seed % 40), 1),
+    }
 
-@app.post("/notices/{notice_id}/notify-whatsapp")
-def notify_whatsapp(notice_id: uuid.UUID, current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
-    if current_user.role not in ["club_manager", "admin"]:
-        raise HTTPException(status_code=403, detail="Insufficient permissions")
-    return {"status": "success", "message": "WhatsApp notification sent"}
+# ============================================================================
+# RACE MANAGEMENT & TACTICAL TIMING
+# ============================================================================
 
-@app.post("/notices/{notice_id}/notify-sms")
-def notify_sms(notice_id: uuid.UUID, current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
-    if current_user.role not in ["club_manager", "admin"]:
-        raise HTTPException(status_code=403, detail="Insufficient permissions")
-    return {"status": "success", "message": "SMS notification sent"}
+@app.get("/regattas/{regatta_id}/races")
+def get_regatta_races(regatta_id: uuid.UUID, db: Session = Depends(get_db)):
+    statement = select(Race).where(Race.regatta_id == regatta_id)
+    races = db.exec(statement).all()
+    return {"races": races}
+
+@app.get("/tactical/time-to-burn")
+def get_time_to_burn(
+    registration_id: uuid.UUID, 
+    current_lat: float, 
+    current_lon: float, 
+    current_sog: float, 
+    current_heading: float, 
+    race_id: uuid.UUID, 
+    db: Session = Depends(get_db)
+):
+    reg = db.exec(select(Registration).where(Registration.id == registration_id)).first()
+    race = db.exec(select(Race).where(Race.id == race_id)).first()
+    start_line = db.exec(select(StartLine).where(StartLine.race_id == race_id)).first()
+
+    if not reg or not race or not start_line:
+        raise HTTPException(status_code=404, detail="Required data not found")
+
+    engine = TacticalTimingEngine(
+        start_line=TimingStartLine(
+            committee_boat_lat=start_line.p1_latitude,
+            committee_boat_lon=start_line.p1_longitude,
+            pin_boat_lat=start_line.p2_latitude,
+            pin_boat_lon=start_line.p2_longitude
+        ),
+        race_timing=RaceTiming(start_time=race.scheduled_start)
+    )
+
+    boat_state = {
+        "latitude": current_lat,
+        "longitude": current_lon,
+        "heading_true": current_heading,
+        "sog_knots": current_sog,
+        "vmg_upwind": current_sog * 0.8,
+        "vmg_downwind": current_sog * 1.1
+    }
+
+    from backend.algorithms.tactical_timing import BoatState
+    result = engine.calculate_time_to_burn(BoatState(**boat_state), datetime.datetime.utcnow())
+    return result
+
+@app.get("/tactical/ocs-status")
+def get_ocs_status(
+    registration_id: uuid.UUID,
+    current_lat: float,
+    current_lon: float,
+    race_id: uuid.UUID,
+    db: Session = Depends(get_db)
+):
+    reg = db.exec(select(Registration).where(Registration.id == registration_id)).first()
+    start_line = db.exec(select(StartLine).where(StartLine.race_id == race_id)).first()
+
+    if not reg or not start_line:
+        raise HTTPException(status_code=404, detail="Data not found")
+
+    result = check_ocs_violation(
+        current_lat, current_lon,
+        start_line.p1_latitude, start_line.p1_longitude,
+        start_line.p2_latitude, start_line.p2_longitude
+    )
+    return result
+
+@app.post("/scoring/calculate-results")
+async def calculate_race_results(request: ScoringRequest, current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    service = ScoringService(db)
+    try:
+        results = await service.calculate_race_results(
+            regatta_id=request.regatta_id,
+            boat_times=request.boat_times,
+            start_time=request.start_time
+        )
+        return {"status": "success", "results": results}
+    except Exception as e:
+        traceback.print_exc()
+        raise HTTPException(status_code=500, detail=str(e))
+
+@app.post("/api/scoring/calculate-wrs")
+async def calculate_wrs(payload: CalculateWRSRequest, current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    if not payload.finished_boats:
+        raise HTTPException(status_code=400, detail="Nessuna barca fornita per la classifica.")
+
+    service = ScoringService(db)
+    times_map = {b.sail_number: b.elapsed_seconds for b in payload.finished_boats}
+
+    custom_marks = None
+    if payload.marks and len(payload.marks) >= 2:
+        custom_marks = [
+            (m["latitude"], m["longitude"], m.get("mark_type", "mark"))
+            for m in payload.marks[1:-1]
+        ]
+
+    try:
+        leaderboard = await service.calculate_race_results(
+            regatta_id=payload.regatta_id,
+            boat_times=times_map,
+            custom_marks=custom_marks,
+            start_time=payload.start_time
+        )
+        return {"leaderboard": leaderboard}
+    except Exception as e:
+        traceback.print_exc()
+        raise HTTPException(status_code=500, detail=str(e))
+
+@app.get("/standings/{regatta_id}")
+def get_regatta_standings(regatta_id: uuid.UUID, db: Session = Depends(get_db)):
+    statement = select(RegattaStandings).where(RegattaStandings.regatta_id == regatta_id)
+    standings = db.exec(statement).all()
+    return standings
 
 # ============================================================================
 # MARK/BUOY MANAGEMENT ENDPOINTS
@@ -1026,12 +1294,9 @@ def get_regatta_marks(
 def create_mark(
     regatta_id: uuid.UUID,
     mark_data: MarkCreate,
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(require_role(["admin", "club_manager", "race_official"])),
     db: Session = Depends(get_db)
 ):
-    if current_user.role not in ["admin", "club_manager", "race_official"]:
-        raise HTTPException(status_code=403, detail="Insufficient permissions")
-    
     regatta = db.exec(select(Regatta).where(Regatta.id == regatta_id)).first()
     if not regatta:
         raise HTTPException(status_code=404, detail="Regatta not found")
@@ -1049,57 +1314,14 @@ def create_mark(
     db.add(new_mark)
     db.commit()
     db.refresh(new_mark)
-    
-    return {
-        "id": str(new_mark.id),
-        "regatta_id": str(regatta_id),
-        "race_id": str(new_mark.race_id) if new_mark.race_id else None,
-        "mark_letter": new_mark.mark_letter,
-        "mark_type": new_mark.mark_type,
-        "latitude": new_mark.latitude,
-        "longitude": new_mark.longitude,
-        "is_robotic": new_mark.is_robotic,
-    }
-
-@app.put("/marks/{mark_id}")
-def update_mark(
-    mark_id: uuid.UUID,
-    mark_data: MarkUpdate,
-    current_user: User = Depends(get_current_user),
-    db: Session = Depends(get_db)
-):
-    if current_user.role not in ["admin", "club_manager", "race_official"]:
-        raise HTTPException(status_code=403, detail="Insufficient permissions")
-    
-    mark = db.exec(select(Mark).where(Mark.id == mark_id)).first()
-    if not mark:
-        raise HTTPException(status_code=404, detail="Mark not found")
-    
-    for field in ["mark_letter", "mark_type", "latitude", "longitude", "is_robotic", "device_id"]:
-        value = getattr(mark_data, field, None)
-        if value is not None:
-            setattr(mark, field, value)
-    
-    db.commit()
-    db.refresh(mark)
-    
-    return {
-        "id": str(mark.id),
-        "mark_letter": mark.mark_letter,
-        "mark_type": mark.mark_type,
-        "latitude": mark.latitude,
-        "longitude": mark.longitude,
-    }
+    return new_mark
 
 @app.delete("/marks/{mark_id}")
 def delete_mark(
     mark_id: uuid.UUID,
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(require_role(["admin", "club_manager", "race_official"])),
     db: Session = Depends(get_db)
 ):
-    if current_user.role not in ["admin", "club_manager", "race_official"]:
-        raise HTTPException(status_code=403, detail="Insufficient permissions")
-    
     mark = db.exec(select(Mark).where(Mark.id == mark_id)).first()
     if not mark:
         raise HTTPException(status_code=404, detail="Mark not found")
@@ -1107,39 +1329,6 @@ def delete_mark(
     db.delete(mark)
     db.commit()
     return {"status": "deleted"}
-
-@app.put("/marks/{mark_id}/robotic-position")
-def update_robotic_buoy_position(
-    mark_id: uuid.UUID,
-    position_data: dict,
-    current_user: User = Depends(get_current_user),
-    db: Session = Depends(get_db)
-):
-    if current_user.role not in ["admin", "club_manager"]:
-        raise HTTPException(status_code=403, detail="Insufficient permissions")
-    
-    mark = db.exec(select(Mark).where(Mark.id == mark_id)).first()
-    if not mark:
-        raise HTTPException(status_code=404, detail="Mark not found")
-    
-    if not mark.is_robotic:
-        raise HTTPException(status_code=400, detail="Mark is not a robotic buoy")
-    
-    mark.current_latitude = position_data.get("latitude", mark.current_latitude)
-    mark.current_longitude = position_data.get("longitude", mark.current_longitude)
-    mark.battery_level = position_data.get("battery_level", mark.battery_level)
-    mark.last_heartbeat = datetime.datetime.utcnow()
-    
-    db.commit()
-    db.refresh(mark)
-    
-    return {
-        "id": str(mark.id),
-        "current_latitude": mark.current_latitude,
-        "current_longitude": mark.current_longitude,
-        "battery_level": mark.battery_level,
-        "last_heartbeat": str(mark.last_heartbeat) if mark.last_heartbeat else None,
-    }
 
 # ============================================================================
 # DASHBOARD API ROUTES

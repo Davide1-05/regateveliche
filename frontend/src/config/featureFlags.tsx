@@ -3,11 +3,20 @@
  *
  * This module provides centralized control over optional features/plug-ins
  * in the application. Features can be enabled/disabled via:
- * 1. Environment variables (VITE_ prefix) - build-time configuration
- * 2. localStorage overrides - runtime user preference (client-side only)
+ * 1. Environment variables (VITE_ prefix) - build-time fallback, used only
+ *    before the server value has loaded or if the API call fails.
+ * 2. Global server state (table `feature_flags`, via /api/feature-flags) -
+ *    this is the source of truth shared by every user/browser. Only an
+ *    admin can change it (PUT /api/feature-flags/{key}).
+ *
+ * A localStorage cache is kept only to avoid a flash of the wrong state
+ * while the API call is in flight; it is never the source of truth.
  */
 
 import { useState, useEffect } from 'react';
+
+// TODO: centralizzare in un client API unico (vedi item "URL hardcoded" del recap).
+const API_BASE_URL = 'http://localhost:8000';
 
 // Storage keys for feature flags in localStorage
 /**
@@ -149,29 +158,92 @@ export function getAvailablePlugins(): Record<string, { name: string; enabled: b
   };
 }
 
+// ==================== Global (server-side) Plugin State ====================
+
+/**
+ * Recupera dal backend lo stato dei feature flag, condiviso da tutti gli
+ * utenti/browser (a differenza del vecchio meccanismo solo-localStorage).
+ */
+export async function fetchGlobalFeatureFlags(): Promise<Record<string, boolean>> {
+  const response = await fetch(`${API_BASE_URL}/api/feature-flags`);
+  if (!response.ok) {
+    throw new Error(`Impossibile recuperare i feature flag (status ${response.status})`);
+  }
+  return response.json();
+}
+
+/**
+ * Aggiorna lo stato globale (server) di un plugin. Richiede un token di un
+ * utente con ruolo "admin": il backend rifiuta la richiesta (403) altrimenti.
+ */
+export async function updateGlobalFeatureFlag(pluginId: string, enabled: boolean): Promise<boolean> {
+  const token = localStorage.getItem('access_token') || localStorage.getItem('token');
+  const response = await fetch(`${API_BASE_URL}/api/feature-flags/${pluginId}`, {
+    method: 'PUT',
+    headers: {
+      'Content-Type': 'application/json',
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+    },
+    body: JSON.stringify({ enabled }),
+  });
+  if (!response.ok) {
+    throw new Error(`Impossibile aggiornare il feature flag (status ${response.status})`);
+  }
+  const data = await response.json();
+  return data.enabled as boolean;
+}
+
 // ==================== React Context for Plugin State ====================
 
 import { createContext, useContext, useCallback } from 'react';
 
 interface PluginContextValue {
   state: Record<string, boolean>;
-  togglePlugin: (pluginId: string) => void;
-  enablePlugin: (pluginId: string) => void;
-  disablePlugin: (pluginId: string) => void;
+  loaded: boolean;
+  togglePlugin: (pluginId: string) => Promise<void>;
+  enablePlugin: (pluginId: string) => Promise<void>;
+  disablePlugin: (pluginId: string) => Promise<void>;
 }
 
 const PluginContext = createContext<PluginContextValue | null>(null);
 
 /**
- * Provider component that broadcasts plugin state changes to all subscribers.
- * All components using usePluginState will automatically update when this provider dispatches events.
+ * Provider component that fetches the global (server-side) plugin state on
+ * mount and broadcasts changes to all subscribers. The localStorage cache is
+ * only used to avoid a flash of the wrong state before the server responds;
+ * the server is always the source of truth.
  */
 export function PluginProvider({ children }: { children: React.ReactNode }) {
   const [state, setState] = useState<Record<string, boolean>>(() => ({
     tactical_dashboard: isPluginEnabled('tactical_dashboard'),
   }));
+  const [loaded, setLoaded] = useState(false);
 
-  // Listen for storage changes (cross-tab) and custom events (same tab)
+  useEffect(() => {
+    let cancelled = false;
+
+    fetchGlobalFeatureFlags()
+      .then(flags => {
+        if (cancelled) return;
+        setState(prev => ({ ...prev, ...flags }));
+        // aggiorna la cache locale cosi' il prossimo avvio parte gia' col valore corretto
+        Object.entries(flags).forEach(([key, enabled]) => setPluginEnabled(key, enabled));
+      })
+      .catch(err => {
+        // In caso di errore (backend irraggiungibile, ecc.) restiamo sul
+        // valore di build-time/cache gia' impostato nello stato iniziale.
+        console.error('Impossibile recuperare i feature flag dal server:', err);
+      })
+      .finally(() => {
+        if (!cancelled) setLoaded(true);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  // Cross-tab (storage) e same-tab (evento custom) sync della sola cache locale
   useEffect(() => {
     const handleStorageChange = () => {
       setState(prev => ({
@@ -189,26 +261,23 @@ export function PluginProvider({ children }: { children: React.ReactNode }) {
     };
   }, []);
 
-  const togglePlugin = useCallback((pluginId: string) => {
-    setPluginEnabled(pluginId, !isPluginEnabled(pluginId));
-    setState(prev => ({ ...prev, [pluginId]: !isPluginEnabled(pluginId) }));
+  const setPlugin = useCallback(async (pluginId: string, enabled: boolean) => {
+    // Aggiorna il valore globale sul server (richiede ruolo admin lato backend).
+    const confirmedValue = await updateGlobalFeatureFlag(pluginId, enabled);
+    setPluginEnabled(pluginId, confirmedValue);
+    setState(prev => ({ ...prev, [pluginId]: confirmedValue }));
     document.dispatchEvent(new Event(`plugin:${pluginId}:changed`));
   }, []);
 
-  const enablePlugin = useCallback((pluginId: string) => {
-    setPluginEnabled(pluginId, true);
-    setState(prev => ({ ...prev, [pluginId]: true }));
-    document.dispatchEvent(new Event(`plugin:${pluginId}:changed`));
-  }, []);
+  const togglePlugin = useCallback(async (pluginId: string) => {
+    await setPlugin(pluginId, !(state[pluginId] ?? isPluginEnabled(pluginId)));
+  }, [setPlugin, state]);
 
-  const disablePlugin = useCallback((pluginId: string) => {
-    setPluginEnabled(pluginId, false);
-    setState(prev => ({ ...prev, [pluginId]: false }));
-    document.dispatchEvent(new Event(`plugin:${pluginId}:changed`));
-  }, []);
+  const enablePlugin = useCallback((pluginId: string) => setPlugin(pluginId, true), [setPlugin]);
+  const disablePlugin = useCallback((pluginId: string) => setPlugin(pluginId, false), [setPlugin]);
 
   return (
-    <PluginContext.Provider value={{ state, togglePlugin, enablePlugin, disablePlugin }}>
+    <PluginContext.Provider value={{ state, loaded, togglePlugin, enablePlugin, disablePlugin }}>
       {children}
     </PluginContext.Provider>
   );
@@ -230,32 +299,38 @@ export function usePluginState(pluginId: string): boolean {
 }
 
 /**
- * Hook to manage a plugin's state with toggle functionality
+ * Hook to manage a plugin's state with toggle functionality.
+ * Delegates to PluginProvider's context (server-backed, admin-only writes)
+ * when available; falls back to a local-only cache when used outside it.
  */
 export function usePluginManagement(pluginId: string) {
+  const context = useContext(PluginContext);
   const enabled = usePluginState(pluginId);
-  
+
+  if (context) {
+    return {
+      enabled,
+      toggle: () => context.togglePlugin(pluginId),
+      enable: () => context.enablePlugin(pluginId),
+      disable: () => context.disablePlugin(pluginId),
+    };
+  }
+
+  // Fallback senza provider: solo cache locale, nessuna scrittura sul server.
   const toggle = () => {
     setPluginEnabled(pluginId, !enabled);
     document.dispatchEvent(new Event(`plugin:${pluginId}:changed`));
   };
-  
   const enable = () => {
     setPluginEnabled(pluginId, true);
     document.dispatchEvent(new Event(`plugin:${pluginId}:changed`));
   };
-  
   const disable = () => {
     setPluginEnabled(pluginId, false);
     document.dispatchEvent(new Event(`plugin:${pluginId}:changed`));
   };
-  
-  const reset = () => {
-    resetPluginToDefault(pluginId);
-    document.dispatchEvent(new Event(`plugin:${pluginId}:changed`));
-  };
 
-  return { enabled, toggle, enable, disable, reset };
+  return { enabled, toggle, enable, disable };
 }
 
 // Export default for convenience imports

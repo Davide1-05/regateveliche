@@ -512,11 +512,14 @@ const RegattaMapPage: React.FC = () => {
     }));
 
     try {
+      const authToken = localStorage.getItem('access_token') || localStorage.getItem('token');
       const response = await axios.post(`${API_BASE_URL}/api/scoring/calculate-wrs`, {
         regatta_id: selectedRegattaId,
         start_time: new Date().toISOString(),
         marks: marks,
         finished_boats: payloadBoats,
+      }, {
+        headers: authToken ? { Authorization: `Bearer ${authToken}` } : {},
       });
 
       if (response.data?.leaderboard) {

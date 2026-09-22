@@ -91,6 +91,10 @@
     "quickActions": "Actions rapides",
     "createNewRegatta": "Créer une nouvelle régate",
     "setupNewEvent": "Configurer un nouvel événement nautique",
+    "joinRegatta": "Rejoindre une Régate",
+    "joinRegattaDesc": "Voir les régates actives et s'inscrire",
+    "viewClubs": "Voir les Clubs",
+    "viewClubsDesc": "Explorer les clubs nautiques affiliés",
     "createRegatta": "Créer une Régate",
     "createNewEvent": "Configurer un nouvel événement nautique",
     "manageClub": "Gérer le club",
@@ -423,7 +427,6 @@
     "es": "Español"
   },
   "scoringClass": {
-    "irc": "IRC",
     "mixed": "Mixte / Multi-classe (Sélectionné lors de l'inscription)",
     "orc": "ORC (Club / International)",
     "irc": "IRC",

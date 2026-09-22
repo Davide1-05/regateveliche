@@ -1,7 +1,7 @@
 """Authentication and authorization module with JWT and OAuth2 (RF08)."""
 
 from datetime import datetime, timedelta
-from typing import Optional
+from typing import Optional, Any
 import jwt
 import hashlib
 from passlib.context import CryptContext
@@ -11,6 +11,7 @@ from sqlmodel import Session, select
 
 from backend.config import get_settings
 from backend.database import get_db
+from backend.models import User
 
 settings = get_settings()
 
@@ -124,7 +125,7 @@ def verify_password_reset_token(token: str) -> Optional[str]:
 async def get_current_user(
     token: str = Depends(oauth2_scheme),
     db: Session = Depends(get_db)
-):
+) -> User:
     """Retrieve the current user from the DB using the JWT access token."""
     credentials_exception = HTTPException(
         status_code=status.HTTP_401_UNAUTHORIZED,
@@ -140,7 +141,6 @@ async def get_current_user(
     if user_id is None:
         raise credentials_exception
     
-    from backend.models import User
     user = db.exec(select(User).where(User.id == user_id)).first()
     
     if user is None or not getattr(user, "is_active", True):
@@ -150,8 +150,8 @@ async def get_current_user(
 
 
 async def get_current_active_user(
-    current_user = Depends(get_current_user)
-):
+    current_user: User = Depends(get_current_user)
+) -> User:
     """Get current active user (not disabled)."""
     if not getattr(current_user, "is_active", True):
         raise HTTPException(
@@ -165,14 +165,25 @@ async def get_current_active_user(
 # RBAC ROLE-BASED ACCESS CONTROL (RF08)
 # ============================================================================
 
-def require_role(*allowed_roles: str):
-    """Dependency factory for role-based access control."""
-    async def role_checker(current_user = Depends(get_current_active_user)):
-        user_role = getattr(current_user, "role", None)
-        if user_role not in allowed_roles:
+def require_role(allowed_roles):
+    """Dependency factory to restrict endpoints to specific roles."""
+    if isinstance(allowed_roles, str):
+        allowed_roles = [allowed_roles]
+    elif isinstance(allowed_roles, list):
+        # Flatten in case of nested lists
+        flat_roles = []
+        for r in allowed_roles:
+            if isinstance(r, list):
+                flat_roles.extend(r)
+            else:
+                flat_roles.append(r)
+        allowed_roles = [str(r) for r in flat_roles]
+
+    def role_checker(current_user: User = Depends(get_current_user)):
+        if current_user.role not in allowed_roles:
             raise HTTPException(
                 status_code=status.HTTP_403_FORBIDDEN,
-                detail=f"Required role: {' or '.join(allowed_roles)}"
+                detail=f"Access denied. Required role: {' or '.join(allowed_roles)}"
             )
         return current_user
     return role_checker
@@ -180,9 +191,9 @@ def require_role(*allowed_roles: str):
 
 # Pre-built role checkers for common roles
 require_admin = require_role("admin")
-require_club_manager = require_role("club_manager", "admin")
-require_race_official = require_role("race_official", "admin")
-require_authenticated = require_role("sailor", "club_manager", "race_official", "admin")
+require_club_manager = require_role(["club_manager", "admin"])
+require_race_official = require_role(["race_official", "admin"])
+require_authenticated = require_role(["sailor", "club_manager", "race_official", "admin"])
 
 
 # ============================================================================
@@ -191,7 +202,6 @@ require_authenticated = require_role("sailor", "club_manager", "race_official", 
 
 async def authenticate_user(email: str, password: str, db: Session = Depends(get_db)) -> Optional[dict]:
     """Authenticate a user with email and password."""
-    from backend.models import User
     user = db.exec(select(User).where(User.email == email)).first()
     
     if not user:

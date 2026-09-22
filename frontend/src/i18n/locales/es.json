@@ -95,6 +95,10 @@
     "createNewEvent": "Configurar un nuevo evento náutico",
     "manageClub": "Gestionar Club",
     "updateClubInfo": "Actualizar información del club",
+    "joinRegatta": "Unirse a Regata",
+    "joinRegattaDesc": "Ver regatas activas y registrarse",
+    "viewClubs": "Ver Clubes",
+    "viewClubsDesc": "Explorar los clubes náuticos afiliados",
     "tacticalCommand": "Comando Táctico",
     "realTimeWrsAnalysis": "Análisis WRS y enrutamiento en tiempo real",
     "regattaMap": "Mapa de Regata",
@@ -425,7 +429,6 @@
     "es": "Español"
   },
   "scoringClass": {
-    "irc": "IRC",
     "mixed": "Mixta / Multi-clase (Seleccionada durante el registro)",
     "orc": "ORC (Club / Internacional)",
     "irc": "IRC",
