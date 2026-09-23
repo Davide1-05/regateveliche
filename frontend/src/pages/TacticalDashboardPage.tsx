@@ -85,7 +85,6 @@ const getAuthHeaders = (): Record<string, string> => {
   return headers;
 };
 
-// Recupera l'elenco di tutte le regate
 async function fetchRegattas(): Promise<Regatta[]> {
   const response = await fetch(`${API_BASE}/regattas`, {
     headers: getAuthHeaders(),
@@ -95,7 +94,6 @@ async function fetchRegattas(): Promise<Regatta[]> {
   return data.regattas || [];
 }
 
-// Recupera le imbarcazioni iscritte per una specifica regata
 async function fetchBoatsByRegatta(regattaId: string): Promise<BoatInfo[]> {
   try {
     const response = await fetch(`${API_BASE}/registrations/regatta/${regattaId}/entries`, {
@@ -119,7 +117,6 @@ async function fetchBoatsByRegatta(regattaId: string): Promise<BoatInfo[]> {
     console.warn('Fallback a /api/tactical/boats...', error);
   }
 
-  // Fallback con parametro di filtro regatta_id
   const fallbackRes = await fetch(`${API_BASE}/api/tactical/boats?regatta_id=${regattaId}`, {
     headers: getAuthHeaders(),
   });
@@ -216,22 +213,18 @@ const SimpleLineChart: React.FC<ChartProps> = ({ data, height = 200, color = '#0
 const TacticalDashboardPage: React.FC = () => {
   const { t } = useTranslation();
 
-  // Regatte e Selezione
   const [regattas, setRegattas] = useState<Regatta[]>([]);
   const [selectedRegattaId, setSelectedRegattaId] = useState<string>('');
   const [loadingRegattas, setLoadingRegattas] = useState(true);
 
-  // Barche filtrate per regata
   const [boats, setBoats] = useState<BoatInfo[]>([]);
   const [selectedBoatId, setSelectedBoatId] = useState<string>('');
   const [loadingBoats, setLoadingBoats] = useState(false);
 
-  // Preset Meteo
   const [weatherPresets, setWeatherPresets] = useState<WeatherPreset[]>([]);
   const [selectedPreset, setSelectedPreset] = useState<number>(2);
   const [loadingPresets, setLoadingPresets] = useState(true);
 
-  // Meteo corrente
   const [weather, setWeather] = useState<CurrentWeather>({
     windSpeed: 12,
     windDirection: 180,
@@ -239,21 +232,18 @@ const TacticalDashboardPage: React.FC = () => {
     wavePeriod: 4.5,
   });
 
-  // Configurazione simulazione
   const [config, setConfig] = useState<SimulationConfig>({
     durationMinutes: 60,
     windVariationFactor: 0.1,
     currentVariationFactor: 0.05,
   });
 
-  // Risultati e Avanzamento
   const [simulationResult, setSimulationResult] = useState<SimulationResult | null>(null);
   const [isSimulating, setIsSimulating] = useState(false);
   const [simProgress, setSimProgress] = useState(0);
   const [simulating, setSimulating] = useState(false);
   const simulationIntervalRef = useRef<number | null>(null);
 
-  // 1. Fetch iniziale di Regatte e Preset Meteo
   useEffect(() => {
     fetchRegattas()
       .then((regattaList) => {
@@ -274,7 +264,6 @@ const TacticalDashboardPage: React.FC = () => {
       .finally(() => setLoadingPresets(false));
   }, []);
 
-  // 2. Fetch Barche al cambio della Regata selezionata
   useEffect(() => {
     if (!selectedRegattaId) {
       setBoats([]);
@@ -298,14 +287,12 @@ const TacticalDashboardPage: React.FC = () => {
       .finally(() => setLoadingBoats(false));
   }, [selectedRegattaId]);
 
-  // Aggiorna meteo al cambio preset
   useEffect(() => {
     if (weatherPresets[selectedPreset]) {
       setWeather(weatherPresets[selectedPreset]);
     }
   }, [selectedPreset, weatherPresets]);
 
-  // Termina la simulazione
   const stopRealTimeSimulation = useCallback((finalResult?: SimulationResult) => {
     if (simulationIntervalRef.current) {
       clearInterval(simulationIntervalRef.current);
@@ -321,7 +308,6 @@ const TacticalDashboardPage: React.FC = () => {
     }
   }, []);
 
-  // Esecuzione simulazione
   const runFullSimulation = async () => {
     if (!selectedBoatId || simulating) return;
 
@@ -400,7 +386,7 @@ const TacticalDashboardPage: React.FC = () => {
 
           <nav className="flex gap-4 items-center">
             <Link to="/map" className="text-sm hover:text-cyan-400 transition-colors">
-              Mappa Regata
+              {t('tacticalPage.regattaMap', 'Mappa Regata')}
             </Link>
             <Link to="/dashboard" className="text-sm hover:text-cyan-400 transition-colors">
               {t('tacticalPage.mainDashboard', 'Dashboard')}
@@ -412,7 +398,7 @@ const TacticalDashboardPage: React.FC = () => {
                 localStorage.removeItem('user');
                 window.location.href = '/login';
               }}
-              className="bg-red-600 px-3 py-1 rounded text-sm hover:bg-red-700 font-semibold"
+              className="bg-red-600 px-3 py-1 rounded text-sm hover:bg-red-700 font-semibold cursor-pointer"
             >
               {t('common.logout', 'Esci')}
             </button>
@@ -423,21 +409,21 @@ const TacticalDashboardPage: React.FC = () => {
       <main className="container mx-auto p-6">
         {/* Control Panel */}
         <section className="bg-slate-800 p-6 rounded-xl border border-slate-700 shadow-xl mb-6">
-          <h2 className="text-lg font-semibold mb-4 text-cyan-300">Controlli Simulazione Tattica</h2>
+          <h2 className="text-lg font-semibold mb-4 text-cyan-300">{t('tacticalPage.tacticalSimulationControls', 'Controlli Simulazione Tattica')}</h2>
 
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-4">
             {/* 1. Selezione Regata */}
             <div>
-              <label className="block text-sm text-slate-400 mb-2">1. Seleziona Regata</label>
+              <label className="block text-sm text-slate-400 mb-2">{t('tacticalPage.selectRegatta', '1. Seleziona Regata')}</label>
               {loadingRegattas ? (
-                <div className="text-slate-500 animate-pulse text-sm">Caricamento regate...</div>
+                <div className="text-slate-500 animate-pulse text-sm">{t('tacticalPage.loadingRegattas', 'Caricamento regate...')}</div>
               ) : (
                 <select
                   value={selectedRegattaId}
                   onChange={(e) => setSelectedRegattaId(e.target.value)}
-                  className="w-full bg-slate-900 border border-slate-700 rounded px-3 py-2 text-white outline-none focus:ring-2 focus:ring-cyan-400"
+                  className="w-full bg-slate-900 border border-slate-700 rounded px-3 py-2 text-white outline-none focus:ring-2 focus:ring-cyan-400 cursor-pointer"
                 >
-                  <option value="">-- Scegli una regata --</option>
+                  <option value="">{t('tacticalPage.chooseRegatta', '-- Scegli una regata --')}</option>
                   {regattas.map((reg) => (
                     <option key={reg.id} value={reg.id}>
                       {reg.name} ({reg.code})
@@ -449,21 +435,21 @@ const TacticalDashboardPage: React.FC = () => {
 
             {/* 2. Selezione Imbarcazione Filtrata per la Regata */}
             <div>
-              <label className="block text-sm text-slate-400 mb-2">2. Barca Iscritta</label>
+              <label className="block text-sm text-slate-400 mb-2">{t('tacticalPage.registeredBoat', '2. Barca Iscritta')}</label>
               {loadingBoats ? (
-                <div className="text-slate-500 animate-pulse text-sm">Caricamento barche...</div>
+                <div className="text-slate-500 animate-pulse text-sm">{t('tacticalPage.loadingBoats', 'Caricamento barche...')}</div>
               ) : (
                 <select
                   value={selectedBoatId}
                   onChange={(e) => setSelectedBoatId(e.target.value)}
                   disabled={boats.length === 0}
-                  className="w-full bg-slate-900 border border-slate-700 rounded px-3 py-2 text-white outline-none focus:ring-2 focus:ring-cyan-400 disabled:opacity-50 disabled:cursor-not-allowed"
+                  className="w-full bg-slate-900 border border-slate-700 rounded px-3 py-2 text-white outline-none focus:ring-2 focus:ring-cyan-400 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
                 >
                   {boats.length === 0 ? (
-                    <option value="">Nessuna barca iscritta</option>
+                    <option value="">{t('tacticalPage.noBoatsRegistered', 'Nessuna barca iscritta')}</option>
                   ) : (
                     <>
-                      <option value="">-- Seleziona una barca --</option>
+                      <option value="">{t('tacticalPage.chooseBoat', '-- Seleziona una barca --')}</option>
                       {boats.map((boat) => (
                         <option key={boat.id} value={boat.id}>
                           {boat.sailNumber} ({boat.boatClass}) - {boat.skipperName}
@@ -477,14 +463,14 @@ const TacticalDashboardPage: React.FC = () => {
 
             {/* 3. Condizioni Meteo */}
             <div>
-              <label className="block text-sm text-slate-400 mb-2">3. Condizioni Meteo</label>
+              <label className="block text-sm text-slate-400 mb-2">{t('tacticalPage.weatherConditions', '3. Condizioni Meteo')}</label>
               {loadingPresets ? (
-                <div className="text-slate-500 animate-pulse text-sm">Caricamento...</div>
+                <div className="text-slate-500 animate-pulse text-sm">{t('common.loading', 'Caricamento...')}</div>
               ) : (
                 <select
                   value={selectedPreset}
                   onChange={(e) => setSelectedPreset(parseInt(e.target.value))}
-                  className="w-full bg-slate-900 border border-slate-700 rounded px-3 py-2 text-white outline-none focus:ring-2 focus:ring-cyan-400"
+                  className="w-full bg-slate-900 border border-slate-700 rounded px-3 py-2 text-white outline-none focus:ring-2 focus:ring-cyan-400 cursor-pointer"
                 >
                   {weatherPresets.map((preset, idx) => (
                     <option key={idx} value={idx}>{preset.name}</option>
@@ -495,7 +481,7 @@ const TacticalDashboardPage: React.FC = () => {
 
             {/* 4. Durata */}
             <div>
-              <label className="block text-sm text-slate-400 mb-2">4. Durata (min)</label>
+              <label className="block text-sm text-slate-400 mb-2">{t('tacticalPage.durationMin', '4. Durata (min)')}</label>
               <input
                 type="number"
                 value={config.durationMinutes}
@@ -512,16 +498,16 @@ const TacticalDashboardPage: React.FC = () => {
                 <button
                   onClick={runFullSimulation}
                   disabled={!selectedBoatId || simulating}
-                  className="w-full bg-cyan-600 hover:bg-cyan-700 disabled:bg-slate-700 disabled:cursor-not-allowed px-4 py-2 rounded font-semibold transition-colors shadow-md text-sm"
+                  className="w-full bg-cyan-600 hover:bg-cyan-700 disabled:bg-slate-700 disabled:cursor-not-allowed px-4 py-2 rounded font-semibold transition-colors shadow-md text-sm cursor-pointer"
                 >
-                  {simulating ? 'Calcolo...' : '▶ Avvia Simulazione'}
+                  {simulating ? t('tacticalPage.calculating', 'Calcolo...') : t('tacticalPage.startSimulation', '▶ Avvia Simulazione')}
                 </button>
               ) : (
                 <button
                   onClick={() => stopRealTimeSimulation()}
-                  className="w-full bg-red-600 hover:bg-red-700 px-4 py-2 rounded font-semibold transition-colors shadow-md text-sm"
+                  className="w-full bg-red-600 hover:bg-red-700 px-4 py-2 rounded font-semibold transition-colors shadow-md text-sm cursor-pointer"
                 >
-                  ⏹ Interrompi
+                  {t('tacticalPage.stop', '⏹ Interrompi')}
                 </button>
               )}
             </div>
@@ -536,17 +522,17 @@ const TacticalDashboardPage: React.FC = () => {
                   style={{ width: `${simProgress}%` }}
                 />
               </div>
-              <p className="text-xs text-slate-400 mt-1">Elaborazione step tattici... {Math.round(simProgress)}%</p>
+              <p className="text-xs text-slate-400 mt-1">{t('tacticalPage.processingTacticalSteps', 'Elaborazione step tattici...')} {Math.round(simProgress)}%</p>
             </div>
           )}
 
           {/* Current Weather Display */}
           <div className="mt-6 grid grid-cols-2 md:grid-cols-4 gap-4">
             {[
-              { label: 'Velocità Vento', value: `${weather.windSpeed}`, unit: 'kn' },
-              { label: 'Direzione Vento', value: `${weather.windDirection}`, unit: '°' },
-              { label: 'Altezza Onde', value: `${weather.waveHeight}`, unit: 'm' },
-              { label: 'Periodo Onde', value: `${weather.wavePeriod}`, unit: 's' },
+              { label: t('tacticalPage.windSpeed', 'Velocità Vento'), value: `${weather.windSpeed}`, unit: 'kn' },
+              { label: t('tacticalPage.windDirection', 'Direzione Vento'), value: `${weather.windDirection}`, unit: '°' },
+              { label: t('tacticalPage.waveHeight', 'Altezza Onde'), value: `${weather.waveHeight}`, unit: 'm' },
+              { label: t('tacticalPage.wavePeriod', 'Periodo Onde'), value: `${weather.wavePeriod}`, unit: 's' },
             ].map((item) => (
               <div key={item.label} className="bg-slate-900 p-3 rounded border border-slate-700">
                 <p className="text-xs text-slate-500 uppercase">{item.label}</p>
@@ -560,27 +546,27 @@ const TacticalDashboardPage: React.FC = () => {
         {selectedBoat && (
           <section className="bg-slate-800 p-6 rounded-xl border border-slate-700 shadow-xl mb-6">
             <h2 className="text-lg font-semibold mb-4 text-cyan-300">
-              Imbarcazione Selezionata: {selectedBoat.sailNumber}
+              {t('tacticalPage.selectedBoat', 'Imbarcazione Selezionata')}: {selectedBoat.sailNumber}
             </h2>
             <div className="grid grid-cols-2 md:grid-cols-5 gap-4">
               <div>
-                <p className="text-xs text-slate-500 uppercase">Classe</p>
+                <p className="text-xs text-slate-500 uppercase">{t('tacticalPage.class', 'Classe')}</p>
                 <p className="font-semibold">{selectedBoat.boatClass}</p>
               </div>
               <div>
-                <p className="text-xs text-slate-500 uppercase">Skipper</p>
+                <p className="text-xs text-slate-500 uppercase">{t('crewRoles.skipper', 'Skipper')}</p>
                 <p className="font-semibold">{selectedBoat.skipperName}</p>
               </div>
               <div>
-                <p className="text-xs text-slate-500 uppercase">Matricola / Scafo</p>
+                <p className="text-xs text-slate-500 uppercase">{t('tacticalPage.hullId', 'Matricola / Scafo')}</p>
                 <p className="font-semibold">{selectedBoat.hullNumber || 'N/D'}</p>
               </div>
               <div>
-                <p className="text-xs text-slate-500 uppercase">Equipaggio</p>
-                <p className="font-semibold">{selectedBoat.crewCount} membri</p>
+                <p className="text-xs text-slate-500 uppercase">{t('tacticalPage.crew', 'Equipaggio')}</p>
+                <p className="font-semibold">{selectedBoat.crewCount} {t('tacticalPage.members', 'membri')}</p>
               </div>
               <div>
-                <p className="text-xs text-slate-500 uppercase">Stato</p>
+                <p className="text-xs text-slate-500 uppercase">{t('tacticalPage.status', 'Stato')}</p>
                 <p className="font-semibold text-emerald-400 capitalize">{selectedBoat.status}</p>
               </div>
             </div>
@@ -593,10 +579,10 @@ const TacticalDashboardPage: React.FC = () => {
             {/* Summary Statistics */}
             <section className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-6">
               {[
-                { label: 'Fattore Meteo Medio', value: simulationResult.summary.avgWeatherFactor?.toFixed(4), color: 'text-cyan-400' },
-                { label: 'Vento Minimo', value: `${simulationResult.summary.minWindSpeed} kn`, color: 'text-blue-400' },
-                { label: 'Vento Massimo', value: `${simulationResult.summary.maxWindSpeed} kn`, color: 'text-orange-400' },
-                { label: 'Velocità Media Barca', value: `${simulationResult.summary.avgBoatSpeed} kn`, color: 'text-emerald-400' },
+                { label: t('tacticalPage.avgWeatherFactor', 'Fattore Meteo Medio'), value: simulationResult.summary.avgWeatherFactor?.toFixed(4), color: 'text-cyan-400' },
+                { label: t('tacticalPage.minWind', 'Vento Minimo'), value: `${simulationResult.summary.minWindSpeed} kn`, color: 'text-blue-400' },
+                { label: t('tacticalPage.maxWind', 'Vento Massimo'), value: `${simulationResult.summary.maxWindSpeed} kn`, color: 'text-orange-400' },
+                { label: t('tacticalPage.avgBoatSpeed', 'Velocità Media Barca'), value: `${simulationResult.summary.avgBoatSpeed} kn`, color: 'text-emerald-400' },
               ].map((stat) => (
                 <div key={stat.label} className="bg-slate-800 p-4 rounded-xl border border-slate-700">
                   <p className="text-xs text-slate-500 uppercase">{stat.label}</p>
@@ -609,28 +595,28 @@ const TacticalDashboardPage: React.FC = () => {
             <section className="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-6">
               <SimpleLineChart
                 data={getChartData('windSpeed')}
-                title="Evoluzione Velocità Vento"
+                title={t('tacticalPage.windSpeedEvolution', 'Evoluzione Velocità Vento')}
                 unit="kn"
                 color="#3b82f6"
                 height={250}
               />
               <SimpleLineChart
                 data={getChartData('weatherFactor')}
-                title="Weather Factor (WRS)"
+                title={t('tacticalPage.weatherFactorWrs', 'Weather Factor (WRS)')}
                 unit=""
                 color="#10b981"
                 height={250}
               />
               <SimpleLineChart
                 data={getChartData('boatSpeed')}
-                title="Velocità Imbarcazione"
+                title={t('tacticalPage.boatSpeed', 'Velocità Imbarcazione')}
                 unit="kn"
                 color="#f59e0b"
                 height={250}
               />
               <SimpleLineChart
                 data={getChartData('vmg')}
-                title="VMG (Velocity Made Good)"
+                title={t('tacticalPage.vmg', 'VMG (Velocity Made Good)')}
                 unit="kn"
                 color="#8b5cf6"
                 height={250}
@@ -639,18 +625,18 @@ const TacticalDashboardPage: React.FC = () => {
 
             {/* PET Analysis */}
             <section className="bg-slate-800 p-6 rounded-xl border border-slate-700 shadow-xl mb-6">
-              <h2 className="text-lg font-semibold mb-4 text-cyan-300">Analisi PET (Performance Efficiency Time)</h2>
+              <h2 className="text-lg font-semibold mb-4 text-cyan-300">{t('tacticalPage.petAnalysis', 'Analisi PET (Performance Efficiency Time)')}</h2>
               <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
                 <SimpleLineChart
                   data={simulationResult.snapshots.map((s) => s.individualPET)}
-                  title="PET Individuale"
+                  title={t('tacticalPage.individualPet', 'PET Individuale')}
                   unit="s"
                   color="#ef4444"
                   height={300}
                 />
                 <SimpleLineChart
                   data={simulationResult.snapshots.map((s) => s.referencePET)}
-                  title="PET di Riferimento"
+                  title={t('tacticalPage.referencePet', 'PET di Riferimento')}
                   unit="s"
                   color="#22d3ee"
                   height={300}
@@ -660,19 +646,19 @@ const TacticalDashboardPage: React.FC = () => {
 
             {/* Detailed Results Table */}
             <section className="bg-slate-800 p-6 rounded-xl border border-slate-700 shadow-xl">
-              <h2 className="text-lg font-semibold mb-4 text-cyan-300">Dettaglio Snapshot di Telemetria</h2>
+              <h2 className="text-lg font-semibold mb-4 text-cyan-300">{t('tacticalPage.telemetrySnapshotDetail', 'Dettaglio Snapshot di Telemetria')}</h2>
               <div className="overflow-x-auto max-h-96 overflow-y-auto">
                 <table className="w-full text-left border-collapse text-sm">
                   <thead className="sticky top-0 bg-slate-800">
                     <tr className="border-b border-slate-700 text-slate-400">
                       <th className="p-2">#</th>
-                      <th className="p-2">Tempo</th>
-                      <th className="p-2">Vento (kn)</th>
-                      <th className="p-2">Dir (°)</th>
-                      <th className="p-2">Fattore Wx</th>
-                      <th className="p-2">Vel. Barca (kn)</th>
-                      <th className="p-2">VMG (kn)</th>
-                      <th className="p-2">PET (s)</th>
+                      <th className="p-2">{t('tacticalPage.time', 'Tempo')}</th>
+                      <th className="p-2">{t('tacticalPage.windKn', 'Vento (kn)')}</th>
+                      <th className="p-2">{t('tacticalPage.dirDeg', 'Dir (°)')}</th>
+                      <th className="p-2">{t('tacticalPage.wxFactor', 'Fattore Wx')}</th>
+                      <th className="p-2">{t('tacticalPage.boatSpeedKn', 'Vel. Barca (kn)')}</th>
+                      <th className="p-2">{t('tacticalPage.vmgKn', 'VMG (kn)')}</th>
+                      <th className="p-2">{t('tacticalPage.petSec', 'PET (s)')}</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -699,16 +685,16 @@ const TacticalDashboardPage: React.FC = () => {
         {!simulationResult && !isSimulating && (
           <div className="text-center py-16 bg-slate-800/50 rounded-xl border border-slate-700 border-dashed">
             <p className="text-slate-400 text-lg">
-              Seleziona una regata e una barca iscritta per calcolare i parametri tattici e la risposta meteo
+              {t('tacticalPage.selectPrompt', 'Seleziona una regata e una barca iscritta per calcolare i parametri tattici e la risposta meteo')}
             </p>
-            <div className="mt-4 flex justify-center gap-2 text-sm text-slate-500">
-              <span>1. Seleziona la regata</span>
+            <div className="mt-4 flex justify-center gap-2 text-sm text-slate-500 flex-wrap px-4">
+              <span>{t('tacticalPage.step1', '1. Seleziona la regata')}</span>
               <span>→</span>
-              <span>2. Scegli l'imbarcazione iscritta</span>
+              <span>{t('tacticalPage.step2', "2. Scegli l'imbarcazione iscritta")}</span>
               <span>→</span>
-              <span>3. Configura meteo e durata</span>
+              <span>{t('tacticalPage.step3', '3. Configura meteo e durata')}</span>
               <span>→</span>
-              <span>4. Clicca su "Avvia Simulazione"</span>
+              <span>{t('tacticalPage.step4', '4. Clicca su "Avvia Simulazione"')}</span>
             </div>
           </div>
         )}

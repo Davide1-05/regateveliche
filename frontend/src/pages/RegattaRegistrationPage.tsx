@@ -19,7 +19,7 @@ interface Regatta {
   start_date: string
   end_date?: string
   scoring_class: string
-  entry_fee?: number // Quota di iscrizione dinamica
+  entry_fee?: number
   status?: string
   club_id?: string | number
   organizer_id?: string | number
@@ -51,20 +51,17 @@ const ROLE_LIMITS: Record<CrewRole, number> = {
   crew: Infinity,
 }
 
-// --- FUNZIONI DI SUPPORTO PER LA VALIDAZIONE DEL FORMATO ---
 const isValidEmail = (email: string) => {
   return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)
 }
 
 const isValidName = (name: string) => {
   const trimmed = name.trim()
-  // Richiede almeno due parole (es. Nome e Cognome) e almeno 5 caratteri
   return trimmed.length >= 5 && trimmed.includes(' ')
 }
 
 const isValidPhone = (phone: string) => {
   if (!phone.trim()) return false
-  // Rimuove spazi e accetta prefissi internazionali opzionali seguiti da cifre
   return /^[\+]?[(]?[0-9]{3}[)]?[-\s\.]?[0-9]{3}[-\s\.]?[0-9]{4,6}$/.test(phone.replace(/\s/g, ''))
 }
 
@@ -196,21 +193,18 @@ export function RegattaRegistrationPage() {
       return
     }
 
-    // 🔍 Controllo formato Nome Completo (Nome + Cognome)
     if (!isValidName(newCrewMember.name)) {
-      setFormErrors(prev => ({ ...prev, newCrew: 'Inserisci nome e cognome validi per il membro dell\'equipaggio.' }))
+      setFormErrors(prev => ({ ...prev, newCrew: t('registrationPage.validNameRequired', 'Inserisci nome e cognome validi per il membro dell\'equipaggio.') }))
       return
     }
 
-    // 🔍 Controllo formato Email valida
     if (!isValidEmail(newCrewMember.email)) {
-      setFormErrors(prev => ({ ...prev, newCrew: 'Inserisci un indirizzo email valido (es. m.rossi@example.com).' }))
+      setFormErrors(prev => ({ ...prev, newCrew: t('registrationPage.validEmailRequired', 'Inserisci un indirizzo email valido.') }))
       return
     }
 
-    // 🔍 Controllo formato Telefono (se inserito)
     if (newCrewMember.phone && newCrewMember.phone.trim() !== '' && !isValidPhone(newCrewMember.phone)) {
-      setFormErrors(prev => ({ ...prev, newCrew: 'Inserisci un numero di telefono valido.' }))
+      setFormErrors(prev => ({ ...prev, newCrew: t('registrationPage.validPhoneRequired', 'Inserisci un numero di telefono valido.') }))
       return
     }
 
@@ -263,17 +257,16 @@ export function RegattaRegistrationPage() {
       errors.crew = t('registrationPage.skipperRequired')
     }
 
-    // 🔍 Validazione Contatto di Emergenza (Nome e Telefono con formato)
     if (!emergencyContact.name.trim()) {
       errors.emergencyName = t('registrationPage.emergencyNameRequired')
     } else if (!isValidName(emergencyContact.name)) {
-      errors.emergencyName = 'Inserisci nome e cognome validi per il contatto di emergenza.'
+      errors.emergencyName = t('registrationPage.validEmergencyNameRequired', 'Inserisci nome e cognome validi per il contatto di emergenza.')
     }
 
     if (!emergencyContact.phone.trim()) {
       errors.emergencyPhone = t('registrationPage.emergencyPhoneRequired')
     } else if (!isValidPhone(emergencyContact.phone)) {
-      errors.emergencyPhone = 'Inserisci un numero di telefono di emergenza valido.'
+      errors.emergencyPhone = t('registrationPage.validEmergencyPhoneRequired', 'Inserisci un numero di telefono di emergenza valido.')
     }
 
     if (!signatureAccepted) errors.signature = t('registrationPage.acceptTerms')
@@ -291,7 +284,6 @@ export function RegattaRegistrationPage() {
       const skipperMember = crewMembers.find(m => m.role === 'skipper')
       const regattaFee = regatta?.entry_fee ?? 0
 
-      // Salviamo i dati temporaneamente in sessionStorage senza registrare sul DB
       sessionStorage.setItem('pending_registration', JSON.stringify({
         regatta_id: regattaId,
         boat_class: boatDetails.classType,
@@ -305,11 +297,10 @@ export function RegattaRegistrationPage() {
         boat_name: boatDetails.boatName,
       }))
 
-      // Reindirizziamo alla pagina di pagamento (dove avverrà l'effettiva registrazione)
       navigate(`/payment/${regattaId}`)
     } catch (err: any) {
       console.error(err)
-      setError('Errore durante la preparazione dell\'iscrizione')
+      setError(t('registrationPage.prepError', 'Errore durante la preparazione dell\'iscrizione'))
     } finally {
       setSubmitting(false)
     }
@@ -372,7 +363,7 @@ export function RegattaRegistrationPage() {
                 <>
                   <span>•</span>
                   <span className="text-emerald-300 font-semibold">
-                    Quota: €{regatta.entry_fee.toFixed(2)}
+                    {t('registrationPage.feeLabel', 'Quota: €{{amount}}', { amount: regatta.entry_fee.toFixed(2) })}
                   </span>
                 </>
               )}
@@ -640,7 +631,7 @@ export function RegattaRegistrationPage() {
               disabled={submitting}
               className="px-6 py-2 bg-cyan-500 hover:bg-cyan-600 text-white rounded-lg text-sm font-medium transition-colors shadow-sm disabled:opacity-50"
             >
-              {submitting ? 'Elaborazione...' : 'Procedi al Pagamento'}
+              {submitting ? t('registrationPage.processing', 'Elaborazione...') : t('registrationPage.proceedToPayment', 'Procedi al Pagamento')}
             </button>
           </div>
         </form>

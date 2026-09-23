@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
 import axios from 'axios';
 
 const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:8000';
@@ -21,14 +22,16 @@ interface Protest {
 export function ProtestsPage() {
   const { regattaId } = useParams<{ regattaId: string }>();
   const navigate = useNavigate();
+  const { t } = useTranslation();
 
   const [protests, setProtests] = useState<Protest[]>([]);
   const [loading, setLoading] = useState(true);
-  const [regattaName, setRegattaName] = useState('Regata');
+  const [regattaName, setRegattaName] = useState(t('protestsPage.defaultRegattaName', 'Regata'));
   const [isParticipant, setIsParticipant] = useState(false);
   const [userBoatInfo, setUserBoatInfo] = useState<string>('');
   const [userBoatSailNumber, setUserBoatSailNumber] = useState<string>('');
   const [regattaEntries, setRegattaEntries] = useState<any[]>([]);
+  const [feedback, setFeedback] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
 
   const userRole = localStorage.getItem('user_role') || 'sailor';
   const isAdmin = ['admin', 'club_manager', 'race_official', 'jury'].includes(userRole.toLowerCase().trim());
@@ -91,7 +94,7 @@ export function ProtestsPage() {
 
       if (isAdmin) {
         setIsParticipant(true);
-        setUserBoatInfo('Ufficiale Giuria / Admin');
+        setUserBoatInfo(t('protestsPage.juryAdminRole', 'Ufficiale Giuria / Admin'));
         return;
       }
 
@@ -113,19 +116,19 @@ export function ProtestsPage() {
         setUserBoatInfo(`Barca Associata: ${match.sail_number} (${match.skipper_name})`);
       } else {
         setIsParticipant(false);
-        setUserBoatInfo('Nessuna barca associata a questo skipper');
+        setUserBoatInfo(t('protestsPage.noBoatAssociated', 'Nessuna barca associata a questo skipper'));
       }
     } catch (err) {
       console.error('Errore verifica partecipazione:', err);
       setIsParticipant(false);
-      setUserBoatInfo('Impossibile verificare la partecipazione');
+      setUserBoatInfo(t('protestsPage.cannotVerifyParticipation', 'Impossibile verificare la partecipazione'));
     }
   };
 
   const handleFileProtest = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!isParticipant && !isAdmin) {
-      alert("Impossibile: l'utente skipper non ha mai partecipato alla regata.");
+      setFeedback({ type: 'error', text: t('protestsPage.skipNotParticipatedError', "Impossibile: l'utente skipper non ha mai partecipato alla regata.") });
       return;
     }
 
@@ -148,10 +151,10 @@ export function ProtestsPage() {
       setDescription('');
       setIncidentTime('');
       fetchProtests();
-      alert(`Reclamo presentato con successo. Barca associata: ${res.data.boat_associated || 'Registrata'}`);
+      setFeedback({ type: 'success', text: t('protestsPage.protestFiledSuccess', { boat: res.data.boat_associated || 'Registrata' }) });
     } catch (err: any) {
-      const errorMsg = err.response?.data?.detail || "Impossibile: l'utente skipper non ha mai partecipato alla regata.";
-      alert(errorMsg);
+      const errorMsg = err.response?.data?.detail || t('protestsPage.skipNotParticipatedError', "Impossibile: l'utente skipper non ha mai partecipato alla regata.");
+      setFeedback({ type: 'error', text: errorMsg });
     }
   };
 
@@ -173,20 +176,20 @@ export function ProtestsPage() {
       setSelectedProtestForJury(null);
       setJuryDecisionText('');
       fetchProtests();
-      alert('Decisione della giuria registrata con successo.');
+      setFeedback({ type: 'success', text: t('protestsPage.juryDecisionSaved', 'Decisione della giuria registrata con successo.') });
     } catch (err: any) {
-      alert(err.response?.data?.detail || 'Impossibile aggiornare la decisione.');
+      setFeedback({ type: 'error', text: err.response?.data?.detail || t('protestsPage.updateDecisionError', 'Impossibile aggiornare la decisione.') });
     }
   };
 
   const getStatusBadge = (status: string) => {
     const badges: Record<string, { label: string; class: string }> = {
-      pending: { label: 'In Attesa', class: 'bg-amber-500/20 text-amber-300 border-amber-500/30' },
-      scheduled: { label: 'Udienza Fissata', class: 'bg-blue-500/20 text-blue-300 border-blue-500/30' },
-      hearing: { label: 'In Udienza', class: 'bg-cyan-500/20 text-cyan-300 border-cyan-400/30' },
-      accepted: { label: 'Accolta', class: 'bg-emerald-500/20 text-emerald-300 border-emerald-500/30' },
-      rejected: { label: 'Respinta', class: 'bg-rose-500/20 text-rose-300 border-rose-500/30' },
-      withdrawn: { label: 'Ritirata', class: 'bg-slate-500/20 text-slate-300 border-slate-500/30' }
+      pending: { label: t('protestsPage.statusPending', 'In Attesa'), class: 'bg-amber-500/20 text-amber-300 border-amber-500/30' },
+      scheduled: { label: t('protestsPage.statusScheduled', 'Udienza Fissata'), class: 'bg-blue-500/20 text-blue-300 border-blue-500/30' },
+      hearing: { label: t('protestsPage.statusHearing', 'In Udienza'), class: 'bg-cyan-500/20 text-cyan-300 border-cyan-400/30' },
+      accepted: { label: t('protestsPage.statusAccepted', 'Accolta'), class: 'bg-emerald-500/20 text-emerald-300 border-emerald-500/30' },
+      rejected: { label: t('protestsPage.statusRejected', 'Respinta'), class: 'bg-rose-500/20 text-rose-300 border-rose-500/30' },
+      withdrawn: { label: t('protestsPage.statusWithdrawn', 'Ritirata'), class: 'bg-slate-500/20 text-slate-300 border-slate-500/30' }
     };
     const config = badges[status?.toLowerCase()] || badges.pending;
     return (
@@ -199,14 +202,21 @@ export function ProtestsPage() {
   return (
     <div className="min-h-screen py-8 text-white relative bg-gradient-to-br from-blue-950 via-blue-900 to-cyan-950 fixed inset-0 overflow-y-auto">
       <div className="container mx-auto px-4 max-w-6xl">
+        {feedback && (
+          <div className={`mb-4 p-4 rounded-xl text-sm flex justify-between items-center ${feedback.type === 'success' ? 'bg-emerald-500/20 border border-emerald-500/40 text-emerald-200' : 'bg-rose-500/20 border border-rose-500/40 text-rose-200'}`}>
+            <span>{feedback.text}</span>
+            <button onClick={() => setFeedback(null)} className="text-xs underline font-bold cursor-pointer">✕</button>
+          </div>
+        )}
+
         <header className="mb-8 flex flex-col md:flex-row justify-between items-start md:items-center gap-4 bg-white/10 backdrop-blur-md p-6 rounded-2xl border border-white/20 shadow-xl">
           <div>
             <div className="flex items-center gap-2 text-cyan-300 text-xs font-bold uppercase tracking-wider mb-1">
-              <span>⚖️</span> Albo Ufficiale dei Reclami e Proteste
+              <span></span> {t('protestsPage.headerEyebrow', 'Albo Ufficiale dei Reclami e Proteste')}
             </div>
             <h1 className="text-3xl font-black text-white">{regattaName}</h1>
             <p className="text-sm text-blue-200 mt-1">
-              Visualizza lo stato dei reclami, le udienze programmate e le decisioni ufficiali della giuria.
+              {t('protestsPage.headerDesc', 'Visualizza lo stato dei reclami, le udienze programmate e le decisioni ufficiali della giuria.')}
             </p>
           </div>
 
@@ -215,7 +225,7 @@ export function ProtestsPage() {
               <button
                 onClick={() => {
                   if (!isParticipant) {
-                    alert("Impossibile: l'utente skipper non ha mai partecipato alla regata.");
+                    setFeedback({ type: 'error', text: t('protestsPage.skipNotParticipatedError', "Impossibile: l'utente skipper non ha mai partecipato alla regata.") });
                     return;
                   }
                   setShowFileModal(true);
@@ -226,46 +236,46 @@ export function ProtestsPage() {
                     : 'bg-slate-700/80 text-slate-300 hover:bg-slate-700'
                 }`}
               >
-                <span>📝</span> {isParticipant ? 'Presenta Reclamo' : 'Non Iscritto (Reclamo non consentito)'}
+                <span>📝</span> {isParticipant ? t('protestsPage.fileProtestBtn', 'Presenta Reclamo') : t('protestsPage.notRegisteredBtn', 'Non Iscritto (Reclamo non consentito)')}
               </button>
             )}
             <button
               onClick={() => navigate('/dashboard')}
               className="px-4 py-2.5 bg-white/10 border border-white/20 hover:bg-white/20 rounded-xl text-sm font-medium transition-colors cursor-pointer"
             >
-              ← Torna alla Dashboard
+              {t('protestsPage.backToDashboard', '← Torna alla Dashboard')}
             </button>
           </div>
         </header>
 
         <div className="mb-6 px-4 py-3 bg-white/5 border border-white/10 rounded-xl flex justify-between items-center text-xs text-blue-200">
-          <span>Profilo attivo: <b className="text-cyan-300 uppercase">{userRole}</b> (Stato Iscrizione Regata: <b className={isParticipant ? 'text-emerald-400' : 'text-rose-400'}>{isParticipant ? '✓ Iscritto' : '✕ Non Iscritto'}</b>) | <b>{userBoatInfo}</b></span>
-          <span>Regolamento di Regata Internazionale</span>
+          <span>{t('protestsPage.activeProfile', 'Profilo attivo:')} <b className="text-cyan-300 uppercase">{userRole}</b> ({t('protestsPage.registrationStatus', 'Stato Iscrizione Regata:')} <b className={isParticipant ? 'text-emerald-400' : 'text-rose-400'}>{isParticipant ? t('protestsPage.enrolled', '✓ Iscritto') : t('protestsPage.notEnrolled', '✕ Non Iscritto')}</b>) | <b>{userBoatInfo}</b></span>
+          <span>{t('protestsPage.worldSailingRules', 'Regolamento di Regata Internazionale')}</span>
         </div>
 
         <div className="bg-white/10 backdrop-blur-md rounded-2xl border border-white/20 shadow-2xl overflow-hidden">
           <div className="p-6 border-b border-white/10 flex justify-between items-center">
             <h2 className="text-lg font-bold text-white flex items-center gap-2">
-              <span>📋</span> Elenco Proteste e Richieste ({protests.length})
+              <span>📋</span> {t('protestsPage.protestsListTitle', 'Elenco Proteste e Richieste')} ({protests.length})
             </h2>
             <button 
               onClick={fetchProtests}
               className="text-xs text-cyan-300 hover:underline flex items-center gap-1 cursor-pointer"
             >
-              🔄 Aggiorna Lista
+              {t('protestsPage.refreshList', '🔄 Aggiorna Lista')}
             </button>
           </div>
 
           {loading ? (
             <div className="text-center py-16">
               <div className="animate-spin rounded-full h-10 w-10 border-b-2 border-cyan-400 mx-auto"></div>
-              <p className="text-sm text-blue-200 mt-3">Caricamento bacheca proteste...</p>
+              <p className="text-sm text-blue-200 mt-3">{t('protestsPage.loadingProtests', 'Caricamento bacheca proteste...')}</p>
             </div>
           ) : protests.length === 0 ? (
             <div className="text-center py-16 px-4">
               <span className="text-5xl block mb-3">⛵</span>
-              <p className="text-lg font-semibold text-white">Nessun reclamo presentato</p>
-              <p className="text-xs text-blue-200 mt-1">Al momento non ci sono proteste registrate per questa regata.</p>
+              <p className="text-lg font-semibold text-white">{t('protestsPage.noProtestsTitle', 'Nessun reclamo presentato')}</p>
+              <p className="text-xs text-blue-200 mt-1">{t('protestsPage.noProtestsDesc', 'Al momento non ci sono proteste registrate per questa regata.')}</p>
             </div>
           ) : (
             <div className="divide-y divide-white/10">
@@ -278,33 +288,33 @@ export function ProtestsPage() {
                       </span>
                       {getStatusBadge(protest.status)}
                       <span className="text-xs text-blue-300">
-                        Presentata il: {new Date(protest.filed_at).toLocaleDateString()} alle {new Date(protest.filed_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                        {t('protestsPage.filedOn', { date: new Date(protest.filed_at).toLocaleDateString(), time: new Date(protest.filed_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) })}
                       </span>
                     </div>
 
                     <div className="grid sm:grid-cols-2 gap-2 text-sm pt-1">
                       <div>
-                        <span className="text-blue-300 text-xs block">Protestante (Barca dello Skipper):</span>
-                        <span className="font-bold text-white">{protest.protesting_boat_name || 'Barca Registrata'}</span>
+                        <span className="text-blue-300 text-xs block">{t('protestsPage.protestingBoat', "Protestante (Barca dello Skipper):")}</span>
+                        <span className="font-bold text-white">{protest.protesting_boat_name || t('protestsPage.registeredBoat', 'Barca Registrata')}</span>
                       </div>
                       <div>
-                        <span className="text-blue-300 text-xs block">Protestata / Reclamata:</span>
-                        <span className="font-bold text-rose-300">{protest.protested_boat_name}</span>
+                        <span className="text-blue-300 text-xs block">{t('protestsPage.protestedBoatLabel', 'Protestata / Reclamata:')}</span>
+                        <span className="font-bold text-rose-300">{protest.protested_boat_name || t('protestsPage.reclaimedBoatDefault', 'Barca Reclamata')}</span>
                       </div>
                     </div>
 
                     <div className="text-xs pt-1">
-                      <span className="text-cyan-300 font-semibold">Regola Infranta: </span>
+                      <span className="text-cyan-300 font-semibold">{t('protestsPage.ruleInfringedLabel', 'Regola Infranta:')} </span>
                       <span className="text-white font-mono bg-black/20 px-2 py-0.5 rounded">{protest.rule_infringed}</span>
                     </div>
 
                     <p className="text-xs text-blue-100 bg-black/20 p-3 rounded-lg border border-white/5 mt-2">
-                      <b>Descrizione:</b> {protest.incident_description}
+                      <b>{t('protestsPage.descriptionLabel', 'Descrizione:')}</b> {protest.incident_description}
                     </p>
 
                     {protest.jury_decision && (
                       <div className="text-xs bg-cyan-950/60 p-3 rounded-lg border border-cyan-500/30 mt-2 text-cyan-200">
-                        <b>⚖️ Decisione / Nota Giuria:</b> {protest.jury_decision}
+                        <b>{t('protestsPage.juryDecisionNote', '⚖️ Decisione / Nota Giuria:')}</b> {protest.jury_decision}
                       </div>
                     )}
                   </div>
@@ -319,7 +329,7 @@ export function ProtestsPage() {
                         }}
                         className="px-4 py-2 bg-amber-500/20 hover:bg-amber-500/30 text-amber-300 border border-amber-500/40 rounded-xl text-xs font-bold transition-colors cursor-pointer flex items-center justify-center gap-1.5"
                       >
-                        <span>⚖️</span> Gestisci Verdetto (Giuria)
+                        <span>⚖️</span> {t('protestsPage.manageJuryVerdict', 'Gestisci Verdetto (Giuria)')}
                       </button>
                     </div>
                   )}
@@ -336,7 +346,7 @@ export function ProtestsPage() {
           <div className="bg-slate-900 border border-slate-700 rounded-2xl w-full max-w-lg p-6 shadow-2xl overflow-y-auto max-h-[90vh]">
             <div className="flex justify-between items-center mb-4 pb-3 border-b border-slate-800">
               <h3 className="text-lg font-bold text-white flex items-center gap-2">
-                <span>📝</span> Presenta Nuovo Reclamo Formale
+                <span>📝</span> {t('protestsPage.modalFileTitle', 'Presenta Nuovo Reclamo Formale')}
               </h3>
               <button 
                 onClick={() => setShowFileModal(false)}
@@ -348,14 +358,14 @@ export function ProtestsPage() {
 
             <form onSubmit={handleFileProtest} className="space-y-4">
               <div>
-                <label className="block text-xs text-slate-300 mb-1 font-medium">Seleziona Barca Protestata *</label>
+                <label className="block text-xs text-slate-300 mb-1 font-medium">{t('protestsPage.selectProtestedBoatLabel', 'Seleziona Barca Protestata *')}</label>
                 <select
                   required
                   value={protestedBoat}
                   onChange={(e) => setProtestedBoat(e.target.value)}
                   className="w-full px-3 py-2 bg-slate-800 border border-slate-700 rounded-lg text-white text-sm focus:ring-2 focus:ring-cyan-400 outline-none cursor-pointer"
                 >
-                  <option value="">Seleziona una barca dall'elenco...</option>
+                  <option value="">{t('protestsPage.selectBoatPlaceholder', "Seleziona una barca dall'elenco...")}</option>
                   {regattaEntries
                     .filter((entry: any) => entry.sail_number !== userBoatSailNumber)
                     .map((entry: any) => (
@@ -365,16 +375,16 @@ export function ProtestsPage() {
                     ))}
                 </select>
                 {regattaEntries.filter((entry: any) => entry.sail_number !== userBoatSailNumber).length === 0 && (
-                  <p className="text-xs text-amber-400 mt-1">Nessun'altra barca iscritta disponibile da protestare.</p>
+                  <p className="text-xs text-amber-400 mt-1">{t('protestsPage.noOtherBoatsAvailable', "Nessun'altra barca iscritta disponibile da protestare.")}</p>
                 )}
               </div>
 
               <div>
-                <label className="block text-xs text-slate-300 mb-1 font-medium">Regola di Regata Infranta (RRS) *</label>
+                <label className="block text-xs text-slate-300 mb-1 font-medium">{t('protestsPage.ruleInfringedInputLabel', 'Regola di Regata Infranta (RRS) *')}</label>
                 <input
                   type="text"
                   required
-                  placeholder="Es. RRS 10 - Mure a dritta / Mure a sinistra"
+                  placeholder={t('protestsPage.ruleInfringedPlaceholder', 'Es. RRS 10 - Mure a dritta / Mure a sinistra')}
                   value={ruleInfringed}
                   onChange={(e) => setRuleInfringed(e.target.value)}
                   className="w-full px-3 py-2 bg-slate-800 border border-slate-700 rounded-lg text-white text-sm focus:ring-2 focus:ring-cyan-400 outline-none"
@@ -382,10 +392,10 @@ export function ProtestsPage() {
               </div>
 
               <div>
-                <label className="block text-xs text-slate-300 mb-1 font-medium">Orario approssimativo dell'incidente</label>
+                <label className="block text-xs text-slate-300 mb-1 font-medium">{t('protestsPage.incidentTimeLabel', "Orario approssimativo dell'incidente")}</label>
                 <input
                   type="text"
-                  placeholder="Es. 15:20 alla prima boa di bolina"
+                  placeholder={t('protestsPage.incidentTimePlaceholder', 'Es. 15:20 alla prima boa di bolina')}
                   value={incidentTime}
                   onChange={(e) => setIncidentTime(e.target.value)}
                   className="w-full px-3 py-2 bg-slate-800 border border-slate-700 rounded-lg text-white text-sm focus:ring-2 focus:ring-cyan-400 outline-none"
@@ -393,11 +403,11 @@ export function ProtestsPage() {
               </div>
 
               <div>
-                <label className="block text-xs text-slate-300 mb-1 font-medium">Descrizione dettagliata dei fatti *</label>
+                <label className="block text-xs text-slate-300 mb-1 font-medium">{t('protestsPage.descriptionInputLabel', 'Descrizione dettagliata dei fatti *')}</label>
                 <textarea
                   required
                   rows={4}
-                  placeholder="Racconta cosa è successo in modo chiaro e sintetico..."
+                  placeholder={t('protestsPage.descriptionPlaceholder', 'Racconta cosa è successo in modo chiaro e sintetico...')}
                   value={description}
                   onChange={(e) => setDescription(e.target.value)}
                   className="w-full px-3 py-2 bg-slate-800 border border-slate-700 rounded-lg text-white text-sm focus:ring-2 focus:ring-cyan-400 outline-none resize-none"
@@ -405,7 +415,7 @@ export function ProtestsPage() {
               </div>
 
               <div className="bg-amber-500/10 border border-amber-500/20 p-3 rounded-lg text-xs text-amber-200">
-                ⚠️ Presentando il reclamo dichiari che i dati forniti sono veritieri e conformi alle norme. La tua barca registrata verrà associata automaticamente.
+                {t('protestsPage.declarationWarning', '⚠️ Presentando il reclamo dichiari che i dati forniti sono veritieri e conformi alle norme. La tua barca registrata verrà associata automaticamente.')}
               </div>
 
               <div className="flex gap-3 pt-2">
@@ -414,13 +424,13 @@ export function ProtestsPage() {
                   onClick={() => setShowFileModal(false)}
                   className="flex-1 px-4 py-2 bg-slate-800 hover:bg-slate-700 text-white rounded-xl text-sm font-medium transition-colors cursor-pointer"
                 >
-                  Annulla
+                  {t('protestsPage.cancel', 'Annulla')}
                 </button>
                 <button
                   type="submit"
                   className="flex-1 px-4 py-2 bg-cyan-500 hover:bg-cyan-600 text-white rounded-xl text-sm font-bold transition-colors shadow-lg cursor-pointer"
                 >
-                  Invia Reclamo
+                  {t('protestsPage.submitProtest', 'Invia Reclamo')}
                 </button>
               </div>
             </form>
@@ -434,7 +444,7 @@ export function ProtestsPage() {
           <div className="bg-slate-900 border border-slate-700 rounded-2xl w-full max-w-lg p-6 shadow-2xl">
             <div className="flex justify-between items-center mb-4 pb-3 border-b border-slate-800">
               <h3 className="text-lg font-bold text-white flex items-center gap-2">
-                <span>⚖️</span> Gestione Giuria & Decisione Ufficiale
+                <span>⚖️</span> {t('protestsPage.modalJuryTitle', 'Gestione Giuria & Decisione Ufficiale')}
               </h3>
               <button 
                 onClick={() => setSelectedProtestForJury(null)}
@@ -446,27 +456,27 @@ export function ProtestsPage() {
 
             <form onSubmit={handleUpdateJuryDecision} className="space-y-4">
               <div>
-                <label className="block text-xs text-slate-300 mb-1 font-medium">Aggiorna Stato della Protesta</label>
+                <label className="block text-xs text-slate-300 mb-1 font-medium">{t('protestsPage.updateStatusLabel', 'Aggiorna Stato della Protesta')}</label>
                 <select
                   value={juryStatus}
                   onChange={(e) => setJuryStatus(e.target.value)}
                   className="w-full px-3 py-2 bg-slate-800 border border-slate-700 rounded-lg text-white text-sm focus:ring-2 focus:ring-cyan-400 outline-none cursor-pointer"
                 >
-                  <option value="pending">In Attesa</option>
-                  <option value="scheduled">Udienza Fissata</option>
-                  <option value="hearing">In Udienza</option>
-                  <option value="accepted">Accolta (Valida)</option>
-                  <option value="rejected">Respinta (Non Valida)</option>
-                  <option value="withdrawn">Ritirata</option>
+                  <option value="pending">{t('protestsPage.statusPending', 'In Attesa')}</option>
+                  <option value="scheduled">{t('protestsPage.statusScheduled', 'Udienza Fissata')}</option>
+                  <option value="hearing">{t('protestsPage.statusHearing', 'In Udienza')}</option>
+                  <option value="accepted">{t('protestsPage.statusAcceptedValid', 'Accolta (Valida)')}</option>
+                  <option value="rejected">{t('protestsPage.statusRejectedInvalid', 'Respinta (Non Valida)')}</option>
+                  <option value="withdrawn">{t('protestsPage.statusWithdrawn', 'Ritirata')}</option>
                 </select>
               </div>
 
               <div>
-                <label className="block text-xs text-slate-300 mb-1 font-medium">Testo della Decisione / Verdetto Ufficiale</label>
+                <label className="block text-xs text-slate-300 mb-1 font-medium">{t('protestsPage.juryDecisionTextLabel', 'Testo della Decisione / Verdetto Ufficiale')}</label>
                 <textarea
                   rows={4}
                   required
-                  placeholder="Es. Protesta valida. La barca ITA-67890 ha infranto la regola 10 ed è squalificata dalla prova..."
+                  placeholder={t('protestsPage.juryDecisionPlaceholder', 'Es. Protesta valida. La barca ITA-67890 ha infranto la regola 10 ed è squalificata dalla prova...')}
                   value={juryDecisionText}
                   onChange={(e) => setJuryDecisionText(e.target.value)}
                   className="w-full px-3 py-2 bg-slate-800 border border-slate-700 rounded-lg text-white text-sm focus:ring-2 focus:ring-cyan-400 outline-none resize-none"
@@ -479,13 +489,13 @@ export function ProtestsPage() {
                   onClick={() => setSelectedProtestForJury(null)}
                   className="flex-1 px-4 py-2 bg-slate-800 hover:bg-slate-700 text-white rounded-xl text-sm font-medium transition-colors cursor-pointer"
                 >
-                  Chiudi
+                  {t('protestsPage.close', 'Chiudi')}
                 </button>
                 <button
                   type="submit"
                   className="flex-1 px-4 py-2 bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold rounded-xl text-sm transition-colors shadow-lg cursor-pointer"
                 >
-                  Salva Verdetto
+                  {t('protestsPage.saveVerdict', 'Salva Verdetto')}
                 </button>
               </div>
             </form>

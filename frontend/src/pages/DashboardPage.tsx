@@ -281,10 +281,10 @@ function DashboardPage() {
             <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-4">
               <div>
                 <h3 className="text-lg font-semibold text-white flex items-center gap-2">
-                  <span>⚖️</span> Bacheca Proteste e Regate Concluse
+                  <span>⚖️</span> {t('dashboard.protestsBoard')}
                 </h3>
                 <p className="text-sm text-blue-200 mt-0.5">
-                  Seleziona una regata conclusa per visualizzare o presentare un reclamo formale.
+                  {t('dashboard.protestsDesc')}
                 </p>
               </div>
 
@@ -293,7 +293,7 @@ function DashboardPage() {
                 <div className="w-full md:w-72">
                   <input
                     type="text"
-                    placeholder="Cerca regata completata..."
+                    placeholder={t('dashboard.searchCompletedRegatta')}
                     value={protestSearchQuery}
                     onChange={(e) => setProtestSearchQuery(e.target.value)}
                     className="w-full px-3 py-1.5 bg-white/10 border border-white/20 rounded-lg text-sm text-white placeholder-blue-300 focus:outline-none focus:ring-2 focus:ring-cyan-400"
@@ -308,11 +308,11 @@ function DashboardPage() {
               </div>
             ) : completedRegattas.length === 0 ? (
               <div className="bg-white/5 rounded-lg p-6 text-center text-slate-300 text-sm italic border border-white/5">
-                Nessuna regata completata al momento. Le proteste saranno disponibili qui una volta concluse le gare.
+                {t('dashboard.noCompletedRegattas')}
               </div>
             ) : filteredCompletedRegattas.length === 0 ? (
               <div className="bg-white/5 rounded-lg p-6 text-center text-slate-300 text-sm italic border border-white/5">
-                Nessuna regata trovata con il nome "{protestSearchQuery}".
+                {t('dashboard.noRegattaMatchQuery', { query: protestSearchQuery })}
               </div>
             ) : (
               /* Contenitore con altezza massima e barra di scorrimento verticale (overflow-y-auto) */
@@ -327,11 +327,11 @@ function DashboardPage() {
                         <div className="flex justify-between items-start gap-2">
                           <h4 className="font-semibold text-white text-base">{reg.name}</h4>
                           <span className="text-[10px] bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 px-2 py-0.5 rounded-full uppercase font-bold tracking-wider shrink-0">
-                            Completata
+                            {t('dashboard.completedBadge')}
                           </span>
                         </div>
                         <p className="text-xs text-cyan-300 font-medium mt-2 flex items-center gap-1">
-                          <span>🏆</span> Classe / Tipo: {reg.scoring_class || 'ORC'}
+                          <span>🏆</span> {t('dashboard.scoringTypeLabel', { class: reg.scoring_class || 'ORC' })}
                         </p>
                       </div>
 
@@ -340,7 +340,7 @@ function DashboardPage() {
                           onClick={() => navigate(`/regattas/${reg.id}/protests`)}
                           className="px-4 py-2 bg-cyan-500 hover:bg-cyan-600 text-white rounded-lg text-xs font-semibold transition-colors cursor-pointer flex items-center gap-1.5 shadow-sm"
                         >
-                          <span>⚖️</span> Gestisci / Vedi Proteste
+                          <span>⚖️</span> {t('dashboard.viewManageProtests')}
                         </button>
                       </div>
                     </div>

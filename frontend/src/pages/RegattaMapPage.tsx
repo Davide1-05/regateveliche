@@ -409,7 +409,7 @@ const RegattaMapPage: React.FC = () => {
           dashArray: '6, 6',
           opacity: 0.95,
         }
-      ).addTo(map).bindPopup('<b>Linea di Arrivo (Finish Line)</b>');
+      ).addTo(map).bindPopup(`<b>${t('mapPage.finishLine')}</b>`);
     }
 
     boats.forEach((boat, index) => {
@@ -450,7 +450,7 @@ const RegattaMapPage: React.FC = () => {
         mapRef.current.invalidateSize();
       }
     }, 100);
-  }, [marks, boats, mapConfig.centerLat, mapConfig.centerLon]);
+  }, [marks, boats, mapConfig.centerLat, mapConfig.centerLon, t]);
 
   useEffect(() => {
     if (loading) return;
@@ -490,7 +490,7 @@ const RegattaMapPage: React.FC = () => {
         mapRef.current = null;
       }
     };
-  }, [loading, updateMapWithMarks, mapConfig.centerLat, mapConfig.centerLon, mapConfig.zoom]);
+  }, [loading, updateMapWithMarks, mapConfig.centerLat, mapConfig.centerLon, mapConfig.zoom, t]);
 
   useEffect(() => {
     if (mapRef.current && !loading) {
@@ -607,7 +607,6 @@ const RegattaMapPage: React.FC = () => {
         const distanceToTarget = Math.sqrt(dLat * dLat + dLon * dLon);
 
         const isFinishTarget = targetMark.mark_type === 'finish' || waypointIndex >= marks.length - 1;
-        // Tolleranza ampliata per evitare loop e blocchi sulla quinta barca
         const waypointReachedThreshold = isFinishTarget ? 0.005 : 0.004;
 
         if (distanceToTarget < waypointReachedThreshold) {
@@ -636,7 +635,7 @@ const RegattaMapPage: React.FC = () => {
             const marker = markersRef.current.get(boat.id);
             if (marker) {
               marker.setPopupContent(
-                `<b>${boat.boatName}</b><br>🏁 <b>ARRIVATA AL TRAGUARDO</b><br>Tempo Reale: ${formatDuration(elapsed)}`
+                `<b>${boat.boatName}</b><br>${t('mapPage.boatFinishedPopup', { time: formatDuration(elapsed) })}`
               );
             }
             return;
@@ -751,7 +750,7 @@ const RegattaMapPage: React.FC = () => {
       }, 2000);
 
     return () => clearInterval(interval);
-  }, [isLiveTracking, isRaceFinished, loading, boats, marks, finalizeLeaderboard]);
+  }, [isLiveTracking, isRaceFinished, loading, boats, marks, finalizeLeaderboard, t]);
 
   const handleSelectBoat = useCallback((boatId: string) => {
     setSelectedBoatId(boatId === selectedBoatId ? null : boatId);
@@ -802,7 +801,7 @@ const RegattaMapPage: React.FC = () => {
                 🏁 {getRegattaName(selectedRegattaId)}
               </div>
               <div className="text-xs font-semibold px-3 py-2 rounded-lg bg-slate-700/80 border border-slate-600 text-cyan-300">
-                Arrivi: {finishedCount} / {boats.length}
+                {t('mapPage.arrivalsStatus', { count: finishedCount, total: boats.length })}
               </div>
             </div>
           )}
@@ -810,7 +809,7 @@ const RegattaMapPage: React.FC = () => {
           <nav className="flex gap-3 items-center">
             {isRaceFinished ? (
               <span className="bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 px-3 py-1 rounded text-xs font-bold uppercase tracking-wider">
-                ✓ Prova Conclusa
+                ✓ {t('mapPage.raceFinished')}
               </span>
             ) : (
               <button
@@ -851,13 +850,13 @@ const RegattaMapPage: React.FC = () => {
                 onClick={() => setShowLeaderboardModal(true)}
                 className="bg-gradient-to-r from-amber-500 to-yellow-500 hover:from-amber-600 hover:to-yellow-600 text-slate-950 font-bold px-6 py-3 rounded-xl shadow-2xl flex items-center gap-2 text-base transition-transform transform active:scale-95 border-2 border-yellow-300"
               >
-                🏆 Visualizza Classifica Ufficiale WRS
+                🏆 {t('mapPage.viewOfficialWrsLeaderboard')}
               </button>
               <button
                 onClick={resetRaceState}
                 className="bg-slate-800/90 hover:bg-slate-700 text-white font-semibold px-4 py-3 rounded-xl shadow-xl border border-slate-600 text-sm backdrop-blur-md"
               >
-                🔄 Riavvia Prova
+                🔄 {t('mapPage.restartRace')}
               </button>
             </div>
           )}
@@ -880,7 +879,7 @@ const RegattaMapPage: React.FC = () => {
                 }}
                 className="text-xs text-amber-400 hover:underline font-bold"
               >
-                Classifica 🏆
+                {t('mapPage.leaderboardButton')} 🏆
               </button>
             </div>
             <div className="overflow-y-auto flex-1 p-2 space-y-1">
@@ -909,7 +908,7 @@ const RegattaMapPage: React.FC = () => {
                       </div>
                       {finished && (
                         <span className="text-[10px] bg-purple-500/20 text-purple-300 border border-purple-500/30 px-1.5 py-0.5 rounded font-bold">
-                          ARRIVATA
+                          {t('mapPage.arrivedBadge')}
                         </span>
                       )}
                     </div>
@@ -1027,13 +1026,13 @@ const RegattaMapPage: React.FC = () => {
             <div className="bg-slate-800/90 px-6 py-5 border-b border-slate-700 flex justify-between items-center">
               <div>
                 <span className="text-[11px] font-bold text-amber-400 uppercase tracking-widest block">
-                  Risultati Ufficiali di Regata
+                  {t('mapPage.officialResultsTitle')}
                 </span>
                 <h2 className="text-2xl font-black text-white mt-0.5">
-                  Classifica Finale WRS — {getRegattaName(selectedRegattaId || '')}
+                  {t('mapPage.leaderboardModalTitle', { name: getRegattaName(selectedRegattaId || '') })}
                 </h2>
                 <p className="text-xs text-slate-400 mt-1">
-                  Tempi calcolati con compensazione meteorologica continua (WRS). Il valore contrassegnato determina la posizione finale.
+                  {t('mapPage.leaderboardModalDesc')}
                 </p>
               </div>
               <button
@@ -1048,15 +1047,15 @@ const RegattaMapPage: React.FC = () => {
               <table className="w-full text-left border-collapse">
                 <thead>
                   <tr className="border-b border-slate-700 text-[11px] uppercase tracking-wider font-semibold text-slate-400">
-                    <th className="py-3 px-3 text-center w-14">Pos</th>
-                    <th className="py-3 px-4">Imbarcazione</th>
-                    <th className="py-3 px-4">Skipper / Club</th>
-                    <th className="py-3 px-3 text-right">Tempo Reale</th>
-                    <th className="py-3 px-3 text-right">Fattore WRS</th>
+                    <th className="py-3 px-3 text-center w-14">{t('mapPage.pos')}</th>
+                    <th className="py-3 px-4">{t('mapPage.boat')}</th>
+                    <th className="py-3 px-4">{t('mapPage.skipperClub')}</th>
+                    <th className="py-3 px-3 text-right">{t('mapPage.elapsedTime')}</th>
+                    <th className="py-3 px-3 text-right">{t('mapPage.wrsFactor')}</th>
                     <th className="py-3 px-4 text-right text-cyan-300 font-bold">
-                      ★ Tempo WRS (Definitivo)
+                      {t('mapPage.finalWrsTime')}
                     </th>
-                    <th className="py-3 px-3 text-right">Distacco</th>
+                    <th className="py-3 px-3 text-right">{t('mapPage.delta')}</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-800/80">
@@ -1113,20 +1112,20 @@ const RegattaMapPage: React.FC = () => {
 
             <div className="px-6 py-4 bg-slate-800/60 border-t border-slate-700 flex justify-between items-center">
               <span className="text-xs text-slate-400">
-                Formula applicata: <code className="text-cyan-300 font-mono">T_corrected = T_elapsed × Weather_Factor</code>
+                {t('mapPage.formulaApplied')}
               </span>
               <div className="flex gap-3">
                 <button
                   onClick={resetRaceState}
                   className="px-4 py-2 bg-slate-700 hover:bg-slate-600 text-white rounded-lg text-xs font-semibold transition-colors border border-slate-600"
                 >
-                  Riavvia Prova
+                  {t('mapPage.restartRace')}
                 </button>
                 <button
                   onClick={() => setShowLeaderboardModal(false)}
                   className="px-5 py-2 bg-cyan-600 hover:bg-cyan-500 text-white rounded-lg text-xs font-bold transition-colors shadow-lg shadow-cyan-600/20"
                 >
-                  Chiudi Classifica
+                  {t('mapPage.closeLeaderboard')}
                 </button>
               </div>
             </div>

@@ -81,7 +81,7 @@ const INITIAL_FORM_DATA = {
   longitude: '',
   scoring_class: 'ORC',
   entry_fee: 0,
-  max_boats: 50, // 👈 Valore predefinito tetto massimo
+  max_boats: 50,
   status: 'planning',
 }
 
@@ -208,18 +208,16 @@ export function RegattasPage() {
     }
   }
 
-  // 🛠️ FUNZIONE PER ELIMINARE UNA SINGOLA BARCA ISCRITTA (RISERVATA AGLI ADMIN)
   const handleDeleteEntry = async (registrationId: string) => {
-    if (!window.confirm('Sei sicuro di voler rimuovere questa barca dalla regata?')) return
+    if (!window.confirm(t('regattasPage.removeBoatConfirm', 'Sei sicuro di voler rimuovere questa barca dalla regata?'))) return
     try {
       const token = localStorage.getItem('access_token') || localStorage.getItem('token')
       await axios.delete(`${API_BASE_URL}/registrations/${registrationId}`, {
         headers: { Authorization: `Bearer ${token}` },
       })
-      // Aggiorna la lista locale delle iscrizioni rimuovendo la barca cancellata
       setEntries(prev => prev.filter(entry => entry.id !== registrationId))
     } catch (error: any) {
-      alert(error.response?.data?.detail || 'Impossibile eliminare l\'iscrizione della barca.')
+      alert(error.response?.data?.detail || t('regattasPage.deleteEntryError', 'Impossibile eliminare l\'iscrizione della barca.'))
     }
   }
 
@@ -268,7 +266,7 @@ export function RegattasPage() {
         openCourseMap(regattaForMap)
       }
     } catch (error: any) {
-      alert(error.response?.data?.detail || 'Failed to create regatta')
+      alert(error.response?.data?.detail || t('regattasPage.createFailed', 'Failed to create regatta'))
     }
   }
 
@@ -289,12 +287,12 @@ export function RegattasPage() {
       handleCloseEdit()
       fetchRegattas()
     } catch (error: any) {
-      alert(error.response?.data?.detail || 'Failed to update regatta')
+      alert(error.response?.data?.detail || t('regattasPage.updateFailed', 'Failed to update regatta'))
     }
   }
 
   const handleDelete = async (id: string) => {
-    if (!confirm('Are you sure you want to delete this regatta?')) return
+    if (!confirm(t('regattasPage.deleteRegattaConfirm', 'Are you sure you want to delete this regatta?'))) return
     try {
       const token = localStorage.getItem('access_token') || localStorage.getItem('token')
       await axios.delete(`${API_BASE_URL}/regattas/${id}`, {
@@ -302,7 +300,7 @@ export function RegattasPage() {
       })
       fetchRegattas()
     } catch (error: any) {
-      alert(error.response?.data?.detail || 'Failed to delete regatta')
+      alert(error.response?.data?.detail || t('regattasPage.deleteFailed', 'Failed to delete regatta'))
     }
   }
 
@@ -540,7 +538,7 @@ export function RegattasPage() {
                       </p>
                       {regatta.max_boats && (
                         <p className="text-xs text-slate-300 mb-4">
-                          ⛵ Tetto massimo: <span className="font-bold text-cyan-200">{regatta.max_boats} barche</span>
+                          ⛵ {t('regattasPage.maxBoatsText', 'Tetto massimo:')} <span className="font-bold text-cyan-200">{regatta.max_boats} {t('regattasPage.boatsUnit', 'barche')}</span>
                         </p>
                       )}
                     </div>
@@ -551,7 +549,7 @@ export function RegattasPage() {
                           type="button"
                           disabled={!isRegistrationOpen}
                           onClick={() => isRegistrationOpen && navigate(`/regattas/${regatta.id}/register`)}
-                          title={!isRegistrationOpen ? 'Iscrizioni chiuse o non disponibili' : ''}
+                          title={!isRegistrationOpen ? t('regattasPage.closedTooltip', 'Iscrizioni chiuse o non disponibili') : ''}
                           className={`flex-1 px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors flex items-center justify-center gap-1.5 ${
                             isRegistrationOpen
                               ? 'bg-emerald-500/20 border border-emerald-400/30 text-emerald-300 hover:bg-emerald-500/30 cursor-pointer shadow-sm'
@@ -654,7 +652,7 @@ export function RegattasPage() {
                   <input
                     type="text"
                     autoComplete="off"
-                    placeholder="Latitude"
+                    placeholder={t('regattasPage.latitude', 'Latitude')}
                     value={formData.latitude}
                     onChange={(e) => setFormData({ ...formData, latitude: e.target.value })}
                     className="w-full px-3 py-2 bg-slate-700 border border-slate-600 rounded-lg text-white text-sm focus:ring-2 focus:ring-cyan-400 outline-none"
@@ -662,7 +660,7 @@ export function RegattasPage() {
                   <input
                     type="text"
                     autoComplete="off"
-                    placeholder="Longitude"
+                    placeholder={t('regattasPage.longitude', 'Longitude')}
                     value={formData.longitude}
                     onChange={(e) => setFormData({ ...formData, longitude: e.target.value })}
                     className="w-full px-3 py-2 bg-slate-700 border border-slate-600 rounded-lg text-white text-sm focus:ring-2 focus:ring-cyan-400 outline-none"
@@ -671,7 +669,7 @@ export function RegattasPage() {
                 
                 <div className="grid grid-cols-2 gap-3">
                   <div>
-                    <label className="block text-xs text-slate-300 mb-1">Quota di Iscrizione (€)</label>
+                    <label className="block text-xs text-slate-300 mb-1">{t('regattasPage.entryFeeLabel', 'Quota di Iscrizione (€)')}</label>
                     <input
                       type="number"
                       min="0"
@@ -683,7 +681,7 @@ export function RegattasPage() {
                     />
                   </div>
                   <div>
-                    <label className="block text-xs text-slate-300 mb-1">Max Barche Iscritte</label>
+                    <label className="block text-xs text-slate-300 mb-1">{t('regattasPage.maxBoatsLabel', 'Max Barche Iscritte')}</label>
                     <input
                       type="number"
                       min="1"
@@ -700,7 +698,7 @@ export function RegattasPage() {
                   onChange={(e) => setFormData({ ...formData, scoring_class: e.target.value })}
                   className="w-full px-3 py-2 bg-slate-700 border border-slate-600 rounded-lg text-white text-sm focus:ring-2 focus:ring-cyan-400 outline-none cursor-pointer [&>option]:bg-slate-800 [&>option]:text-white"
                 >
-                  <option value="Mista">Mista / Multi-classe (Scelta all'iscrizione)</option>
+                  <option value="Mista">{t('regattasPage.mixedClass', "Mista / Multi-classe (Scelta all'iscrizione)")}</option>
                   <option value="ORC">ORC (Club / International)</option>
                   <option value="IRC">IRC</option>
                   <option value="One Design">One Design (Monotipo)</option>
@@ -714,11 +712,11 @@ export function RegattasPage() {
                   onChange={(e) => setFormData({ ...formData, status: e.target.value })}
                   className="w-full px-3 py-2 bg-slate-700 border border-slate-600 rounded-lg text-white text-sm focus:ring-2 focus:ring-cyan-400 outline-none cursor-pointer [&>option]:bg-slate-800 [&>option]:text-white"
                 >
-                  <option value="planning">Planning</option>
-                  <option value="open">Open</option>
-                  <option value="closed">Closed</option>
-                  <option value="active">Active</option>
-                  <option value="completed">Completed</option>
+                  <option value="planning">{t('regattasPage.planning')}</option>
+                  <option value="open">{t('regattasPage.open')}</option>
+                  <option value="closed">{t('regattasPage.closed')}</option>
+                  <option value="active">{t('regattasPage.active')}</option>
+                  <option value="completed">{t('regattasPage.completed')}</option>
                 </select>
 
                 <div className="flex gap-3 mt-6">
@@ -790,7 +788,7 @@ export function RegattasPage() {
                   <input
                     type="text"
                     autoComplete="off"
-                    placeholder="Latitude"
+                    placeholder={t('regattasPage.latitude', 'Latitude')}
                     value={formData.latitude}
                     onChange={(e) => setFormData({ ...formData, latitude: e.target.value })}
                     className="w-full px-3 py-2 bg-slate-700 border border-slate-600 rounded-lg text-white text-sm focus:ring-2 focus:ring-cyan-400 outline-none"
@@ -798,7 +796,7 @@ export function RegattasPage() {
                   <input
                     type="text"
                     autoComplete="off"
-                    placeholder="Longitude"
+                    placeholder={t('regattasPage.longitude', 'Longitude')}
                     value={formData.longitude}
                     onChange={(e) => setFormData({ ...formData, longitude: e.target.value })}
                     className="w-full px-3 py-2 bg-slate-700 border border-slate-600 rounded-lg text-white text-sm focus:ring-2 focus:ring-cyan-400 outline-none"
@@ -807,7 +805,7 @@ export function RegattasPage() {
 
                 <div className="grid grid-cols-2 gap-3">
                   <div>
-                    <label className="block text-xs text-slate-300 mb-1">Quota di Iscrizione (€)</label>
+                    <label className="block text-xs text-slate-300 mb-1">{t('regattasPage.entryFeeLabel', 'Quota di Iscrizione (€)')}</label>
                     <input
                       type="number"
                       min="0"
@@ -819,7 +817,7 @@ export function RegattasPage() {
                     />
                   </div>
                   <div>
-                    <label className="block text-xs text-slate-300 mb-1">Max Barche Iscritte</label>
+                    <label className="block text-xs text-slate-300 mb-1">{t('regattasPage.maxBoatsLabel', 'Max Barche Iscritte')}</label>
                     <input
                       type="number"
                       min="1"
@@ -836,7 +834,7 @@ export function RegattasPage() {
                   onChange={(e) => setFormData({ ...formData, scoring_class: e.target.value })}
                   className="w-full px-3 py-2 bg-slate-700 border border-slate-600 rounded-lg text-white text-sm focus:ring-2 focus:ring-cyan-400 outline-none cursor-pointer [&>option]:bg-slate-800 [&>option]:text-white"
                 >
-                  <option value="Mista">Mista / Multi-classe (Scelta all'iscrizione)</option>
+                  <option value="Mista">{t('regattasPage.mixedClass', "Mista / Multi-classe (Scelta all'iscrizione)")}</option>
                   <option value="ORC">ORC (Club / International)</option>
                   <option value="IRC">IRC</option>
                   <option value="One Design">One Design (Monotipo)</option>
@@ -850,11 +848,11 @@ export function RegattasPage() {
                   onChange={(e) => setFormData({ ...formData, status: e.target.value })}
                   className="w-full px-3 py-2 bg-slate-700 border border-slate-600 rounded-lg text-white text-sm focus:ring-2 focus:ring-cyan-400 outline-none cursor-pointer [&>option]:bg-slate-800 [&>option]:text-white"
                 >
-                  <option value="planning">Planning</option>
-                  <option value="open">Open</option>
-                  <option value="closed">Closed</option>
-                  <option value="active">Active</option>
-                  <option value="completed">Completed</option>
+                  <option value="planning">{t('regattasPage.planning')}</option>
+                  <option value="open">{t('regattasPage.open')}</option>
+                  <option value="closed">{t('regattasPage.closed')}</option>
+                  <option value="active">{t('regattasPage.active')}</option>
+                  <option value="completed">{t('regattasPage.completed')}</option>
                 </select>
 
                 <div className="flex gap-3 mt-6">
@@ -886,7 +884,7 @@ export function RegattasPage() {
                   <h2 className="text-xl font-bold text-white flex items-center gap-2">
                     ⛵ {t('regattasPage.registeredBoatsAndCrews')}
                     <span className="text-xs font-normal text-cyan-300 bg-cyan-950 px-2.5 py-1 rounded-full border border-cyan-500/30">
-                      {entries.length} {selectedRegattaForEntries.max_boats ? `/ ${selectedRegattaForEntries.max_boats}` : ''} barche
+                      {entries.length} {selectedRegattaForEntries.max_boats ? `/ ${selectedRegattaForEntries.max_boats}` : ''} {t('regattasPage.boatsUnit', 'barche')}
                     </span>
                   </h2>
                   <p className="text-xs text-slate-400 mt-0.5">{selectedRegattaForEntries.name}</p>
@@ -936,14 +934,13 @@ export function RegattasPage() {
                               {entry.crew_count} {t('regattasPage.onBoard')}
                             </span>
 
-                            {/* 🗑️ PULSANTE ELIMINAZIONE VISIBILE SOLO PER GLI ADMIN */}
                             {isAdmin && (
                               <button
                                 onClick={() => handleDeleteEntry(entry.id)}
                                 className="px-3 py-1.5 bg-red-500/20 hover:bg-red-500/30 text-red-300 border border-red-500/30 rounded-lg text-xs font-semibold transition-colors flex items-center gap-1 cursor-pointer"
-                                title="Rimuovi barca"
+                                title={t('regattasPage.removeBoatTooltip', 'Rimuovi barca')}
                               >
-                                🗑️ Rimuovi
+                                🗑️ {t('common.remove', 'Rimuovi')}
                               </button>
                             )}
                           </div>

@@ -183,7 +183,7 @@ function RegisterPage() {
                 required
                 disabled={loading}
                 className="w-full px-4 py-2 bg-white/10 border border-white/20 rounded-lg text-white placeholder-blue-300 focus:ring-2 focus:ring-cyan-400 focus:border-transparent outline-none transition-all disabled:bg-white/5"
-                placeholder="Mario Rossi"
+                placeholder={t('register.namePlaceholder', 'Mario Rossi')}
               />
             </div>
 
@@ -202,7 +202,7 @@ function RegisterPage() {
                 required
                 disabled={loading}
                 className="w-full px-4 py-2 bg-white/10 border border-white/20 rounded-lg text-white placeholder-blue-300 focus:ring-2 focus:ring-cyan-400 focus:border-transparent outline-none transition-all disabled:bg-white/5"
-                placeholder="you@example.com"
+                placeholder={t('register.emailPlaceholder', 'you@example.com')}
               />
             </div>
 
@@ -221,7 +221,7 @@ function RegisterPage() {
                 required
                 disabled={loading}
                 className="w-full px-4 py-2 bg-white/10 border border-white/20 rounded-lg text-white placeholder-blue-300 focus:ring-2 focus:ring-cyan-400 focus:border-transparent outline-none transition-all disabled:bg-white/5"
-                placeholder="Min. 8 caratt., 1 maiusc., 1 num., 1 spec."
+                placeholder={t('register.passwordPlaceholder', 'Min. 8 caratt., 1 maiusc., 1 num., 1 spec.')}
               />
             </div>
 
