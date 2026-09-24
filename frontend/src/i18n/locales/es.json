@@ -43,7 +43,7 @@
     "clubManagement": "Gestión de Clubes",
     "tacticalAnalysis": "Análisis Táctico",
     "realTimeTracking": "Seguimiento en Tiempo Real",
-    "copyright": "&copy; {{year}} {{appName}} - Todos los derechos reservados"
+    "copyright": "© 2026 {{appName}} - Todos los derechos reservados"
   },
   "login": {
     "title": "Iniciar sesión",

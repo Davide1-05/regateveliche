@@ -43,7 +43,7 @@
     "clubManagement": "Vereinsverwaltung",
     "tacticalAnalysis": "Taktikanalyse",
     "realTimeTracking": "Echtzeit-Verfolgung",
-    "copyright": "&copy; {{year}} {{appName}} - Alle Rechte vorbehalten"
+    "copyright": "© 2026 {{appName}} - Alle Rechte vorbehalten"
   },
   "login": {
     "title": "Anmelden",

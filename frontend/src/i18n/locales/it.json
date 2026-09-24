@@ -50,7 +50,7 @@
     "clubManagement": "Gestione Circoli",
     "tacticalAnalysis": "Analisi Tattica",
     "realTimeTracking": "Tracciamento in Tempo Reale",
-    "copyright": "&copy; {{year}} {{appName}} - Tutti i diritti riservati"
+    "copyright": "© 2026 {{appName}} - Tutti i diritti riservati"
   },
   "login": {
     "title": "Login",

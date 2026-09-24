@@ -422,7 +422,13 @@ def forgot_password(req: ForgotPasswordRequest, db: Session = Depends(get_db)):
     if not user:
         return {"message": "Se l'indirizzo email è registrato, riceverai a breve le istruzioni di recupero."}
     
-    create_password_reset_token(user.email)
+    # Generiamo il token e lo stampiamo in console per il debug locale
+    reset_token = create_password_reset_token(user.email)
+    
+    print("\n==============================================")
+    print(f"🔗 LINK DI RESET PASSWORD: http://localhost:5173/reset-password?token={reset_token}")
+    print("==============================================\n")
+    
     return {"message": "Se l'indirizzo email è registrato, riceverai a breve le istruzioni di recupero."}
 
 @app.post("/auth/reset-password")

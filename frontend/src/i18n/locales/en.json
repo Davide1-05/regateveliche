@@ -43,7 +43,7 @@
     "clubManagement": "Club Management",
     "tacticalAnalysis": "Tactical Analysis",
     "realTimeTracking": "Real-time Tracking",
-    "copyright": "&copy; {{year}} {{appName}} - All rights reserved"
+    "copyright": "© 2026 {{appName}} - All rights reserved"
   },
   "login": {
     "title": "Login",
