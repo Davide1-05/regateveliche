@@ -240,8 +240,11 @@ class ProtestCreate(BaseModel):
     incident_time: Optional[str] = None
 
 class ProtestUpdateSchema(BaseModel):
-    status: str
-    decision: str
+    status: str = "pending"
+    decision: Optional[str] = None
+    jury_decision: Optional[str] = None
+    class Config:
+        extra = "allow"
 
 class RatingLookupRequest(BaseModel):
     sail_number: str
@@ -959,14 +962,16 @@ def update_protest_jury(
     if not protest:
         raise HTTPException(status_code=404, detail="Protesta non trovata.")
 
+    verdict_text = update_data.decision or update_data.jury_decision or ""
+
     if hasattr(protest, "status"):
         protest.status = update_data.status
     if hasattr(protest, "decision"):
-        protest.decision = update_data.decision
+        protest.decision = verdict_text
     if hasattr(protest, "jury_decision"):
-        protest.jury_decision = update_data.decision
+        protest.jury_decision = verdict_text
     if hasattr(protest, "decision_text"):
-        protest.decision_text = update_data.decision
+        protest.decision_text = verdict_text
     if hasattr(protest, "decided_at"):
         protest.decided_at = datetime.datetime.utcnow()
 
