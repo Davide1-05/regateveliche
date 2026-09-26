@@ -244,6 +244,20 @@ const TacticalDashboardPage: React.FC = () => {
   const [simulating, setSimulating] = useState(false);
   const simulationIntervalRef = useRef<number | null>(null);
 
+  // Helper per tradurre dinamicamente i preset meteo provenienti dal backend
+  const translateWeatherPreset = (name: string): string => {
+    const keyMap: Record<string, string> = {
+      'Light Breeze': 'tacticalPage.weatherOptions.lightBreeze',
+      'Gentle Wind': 'tacticalPage.weatherOptions.gentleWind',
+      'Moderate Breeze': 'tacticalPage.weatherOptions.moderateBreeze',
+      'Strong Wind': 'tacticalPage.weatherOptions.strongWind',
+      'Storm Conditions': 'tacticalPage.weatherOptions.stormConditions',
+    };
+
+    const translationKey = keyMap[name];
+    return translationKey ? t(translationKey, name) : name;
+  };
+
   useEffect(() => {
     fetchRegattas()
       .then((regattaList) => {
@@ -374,7 +388,7 @@ const TacticalDashboardPage: React.FC = () => {
       <header className="bg-slate-800 border-b border-slate-700 p-4 shadow-lg">
         <div className="container mx-auto flex justify-between items-center gap-4 flex-wrap">
           <div>
-            <h1 className="text-2xl font-bold text-cyan-400">{t('tacticalPage.title', 'Tactical Dashboard')}</h1>
+            <h1 className="text-2xl font-bold text-cyan-400">{t('tacticalPage.title', 'Comando Tattico')}</h1>
             <p className="text-xs text-slate-400">{t('tacticalPage.realTimeWrsAnalysis', 'Analisi Tattica WRS in Tempo Reale')}</p>
           </div>
 
@@ -473,7 +487,9 @@ const TacticalDashboardPage: React.FC = () => {
                   className="w-full bg-slate-900 border border-slate-700 rounded px-3 py-2 text-white outline-none focus:ring-2 focus:ring-cyan-400 cursor-pointer"
                 >
                   {weatherPresets.map((preset, idx) => (
-                    <option key={idx} value={idx}>{preset.name}</option>
+                    <option key={idx} value={idx}>
+                      {translateWeatherPreset(preset.name)}
+                    </option>
                   ))}
                 </select>
               )}
@@ -567,7 +583,9 @@ const TacticalDashboardPage: React.FC = () => {
               </div>
               <div>
                 <p className="text-xs text-slate-500 uppercase">{t('tacticalPage.status', 'Stato')}</p>
-                <p className="font-semibold text-emerald-400 capitalize">{selectedBoat.status}</p>
+                <p className="font-semibold text-emerald-400">
+                  {t(`registrationStatus.${selectedBoat.status.toLowerCase()}`, selectedBoat.status)}
+                </p>
               </div>
             </div>
           </section>

@@ -22,7 +22,20 @@ const useAuthInterceptor = () => {
   const navigate = useNavigate();
 
   useEffect(() => {
-    const interceptor = axios.interceptors.response.use(
+    // 1. INIETTA AUTOMATICAMENTE IL TOKEN IN TUTTE LE RICHIESTE IN USCITA
+    const reqInterceptor = axios.interceptors.request.use(
+      (config) => {
+        const token = localStorage.getItem('access_token') || localStorage.getItem('token');
+        if (token) {
+          config.headers.Authorization = `Bearer ${token}`;
+        }
+        return config;
+      },
+      (error) => Promise.reject(error)
+    );
+
+    // 2. GESTISCE LA SCADENZA SESSIONE / ERRORI 401 IN ENTRATA
+    const resInterceptor = axios.interceptors.response.use(
       (response) => response,
       (error) => {
         if (error.response && error.response.status === 401) {
@@ -43,7 +56,8 @@ const useAuthInterceptor = () => {
     );
 
     return () => {
-      axios.interceptors.response.eject(interceptor);
+      axios.interceptors.request.eject(reqInterceptor);
+      axios.interceptors.response.eject(resInterceptor);
     };
   }, [navigate]);
 };

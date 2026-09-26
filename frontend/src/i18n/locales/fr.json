@@ -272,6 +272,18 @@
     "closeLeaderboard": "Fermer le Classement"
   },
   "tacticalPage": {
+    "weatherOptions": {
+      "lightBreeze": "Brise légère",
+      "gentleWind": "Petite brise",
+      "moderateBreeze": "Brise modérée",
+      "strongWind": "Vent fort",
+      "stormConditions": "Conditions de tempête"
+    },
+    "registrationStatus": {
+      "confirmed": "Confirmée",
+      "pending": "En attente",
+      "cancelled": "Annulée"
+    },
   "title": "Tableau de bord tactique",
   "realTimeWrsAnalysis": "Analyse tactique WRS en temps réel",
   "regattaMap": "Carte de régate",
@@ -333,8 +345,8 @@
     "newNotice": "+ Nouvel Avis",
     "noMatchSearch": "Aucun avis ne correspond à votre recherche",
     "noNoticesFound": "Aucun avis trouvé",
-    "publishedOn": "Publié le {date}",
-    "by": "par {author}",
+    "publishedOn": "Publié le {{date}}",
+    "by": "par {{author}}",
     "important": "Important",
     "announcement": "Annonce",
     "update": "Mise à jour",
@@ -347,7 +359,7 @@
     "notificationsEnabled": "✓ Notifications activées",
     "enablePushNotifications": "🔔 Activer les notifications push",
     "refresh": "↻ Rafraîchir",
-    "publishedBy": "Publié par {author}",
+    "publishedBy": "Publié par {{author}}",
     "readByRecipients": "Lu par {{readCount}}/{{totalRecipients}} destinataires",
     "sendWhatsAppAlert": "📱 Envoyer une alerte WhatsApp",
     "sendSMSAlert": "💬 Envoyer une alerte SMS",

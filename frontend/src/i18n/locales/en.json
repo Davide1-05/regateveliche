@@ -300,10 +300,22 @@
     "closeLeaderboard": "Close Leaderboard"
   },
   "tacticalPage": {
+    "weatherOptions": {
+      "lightBreeze": "Light Breeze",
+      "gentleWind": "Gentle Wind",
+      "moderateBreeze": "Moderate Breeze",
+      "strongWind": "Strong Wind",
+      "stormConditions": "Storm Conditions"
+    },
+    "registrationStatus": {
+      "confirmed": "Confirmed",
+      "pending": "Pending",
+      "cancelled": "Cancelled"
+    },
     "title": "Tactical Command",
     "realTimeWrsAnalysis": "Real-time WRS Analysis",
     "mainDashboard": "Main Dashboard",
-    "boatStatus": "Boat Status: {sailNumber}",
+    "boatStatus": "Boat Status: {{sailNumber}}",
     "elapsedTime": "Elapsed Time",
     "correctedTime": "Corrected Time",
     "weatherFactor": "Weather Factor",
@@ -338,12 +350,12 @@
     "calculating": "Calculating...",
     "startSimulation": "▶ Start Simulation",
     "stop": "Stop",
-    "processingSteps": "Processing tactical steps... {percent}%",
+    "processingSteps": "Processing tactical steps... {{percent}}%",
     "windSpeedLabel": "Wind Speed",
     "windDirectionLabel": "Wind Direction",
     "waveHeightLabel": "Wave Height",
     "wavePeriodLabel": "Wave Period",
-    "selectedBoatInfo": "Selected Boat: {sailNumber}",
+    "selectedBoatInfo": "Selected Boat: {{sailNumber}}",
     "class": "Class",
     "skipper": "Skipper",
     "hullId": "Hull ID",

@@ -305,10 +305,22 @@
     "closeLeaderboard": "Chiudi Classifica"
   },
   "tacticalPage": {
+    "weatherOptions": {
+      "lightBreeze": "Brezza Leggera",
+      "gentleWind": "Vento Debole",
+      "moderateBreeze": "Vento Moderato",
+      "strongWind": "Vento Forte",
+      "stormConditions": "Condizioni di Tempesta"
+    },
+    "registrationStatus": {
+      "confirmed": "Confermata",
+      "pending": "In attesa",
+      "cancelled": "Annullata"
+    },
     "title": "Comando Tattico",
     "realTimeWrsAnalysis": "Analisi WRS in Tempo Reale",
     "mainDashboard": "Dashboard Principale",
-    "boatStatus": "Stato Barca: {sailNumber}",
+    "boatStatus": "Stato Barca: {{sailNumber}}",
     "elapsedTime": "Tempo Trascorso",
     "correctedTime": "Tempo Corretto",
     "weatherFactor": "Fattore Meteo",
@@ -343,12 +355,12 @@
     "calculating": "Calcolo...",
     "startSimulation": "▶ Avvia Simulazione",
     "stop": "⏹ Interrompi",
-    "processingSteps": "Elaborazione step tattici... {percent}%",
+    "processingSteps": "Elaborazione step tattici... {{percent}}%",
     "windSpeedLabel": "Velocità Vento",
     "windDirectionLabel": "Direzione Vento",
     "waveHeightLabel": "Altezza Onde",
     "wavePeriodLabel": "Periodo Onde",
-    "selectedBoatInfo": "Imbarcazione Selezionata: {sailNumber}",
+    "selectedBoatInfo": "Imbarcazione Selezionata: {{sailNumber}}",
     "class": "Classe",
     "skipper": "Skipper",
     "hullId": "Matricola / Scafo",
@@ -389,7 +401,7 @@
     "step2": "2. Scegli l'imbarcazione iscritta",
     "step3": "3. Configura meteo e durata",
     "step4": "4. Clicca su \"Avvia Simulazione\""
-      },
+  },
   "noticeBoardPage": {
     "title": "Bacheca Ufficiale",
     "manageRegattaNotices": "Gestisci avvisi, annunci e comunicazioni ufficiali per le regate",
@@ -398,8 +410,8 @@
     "newNotice": "+ Nuovo Avviso",
     "noMatchSearch": "Nessun avviso corrisponde alla ricerca",
     "noNoticesFound": "Nessun avviso trovato",
-    "publishedOn": "Pubblicato il {date}",
-    "by": "da {author}",
+    "publishedOn": "Pubblicato il {{date}}",
+    "by": "da {{author}}",
     "important": "Importante",
     "announcement": "Annuncio",
     "update": "Aggiornamento",
@@ -412,7 +424,7 @@
     "notificationsEnabled": "✓ Notifiche Abilitate",
     "enablePushNotifications": "🔔 Abilita Notifiche Push",
     "refresh": "↻ Aggiorna",
-    "publishedBy": "Pubblicato da {author}",
+    "publishedBy": "Pubblicato da {{author}}",
     "readByRecipients": "Letto da {{readCount}}/{{totalRecipients}} destinatari",
     "sendWhatsAppAlert": "📱 Invia Alert WhatsApp",
     "sendSMSAlert": "💬 Invia Alert SMS",

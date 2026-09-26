@@ -272,6 +272,18 @@
     "closeLeaderboard": "Close Leaderboard"
   },
   "tacticalPage": {
+    "weatherOptions": {
+      "lightBreeze": "Leichte Brise",
+      "gentleWind": "Schwache Brise",
+      "moderateBreeze": "Mäßige Brise",
+      "strongWind": "Starker Wind",
+      "stormConditions": "Sturmbedingungen"
+    },
+    "registrationStatus": {
+      "confirmed": "Confirmée",
+      "pending": "En attente",
+      "cancelled": "Annulée"
+    },
   "title": "Taktisches Dashboard",
   "realTimeWrsAnalysis": "Echtzeit-WRS-Taktikanalyse",
   "regattaMap": "Regattakarte",
@@ -333,8 +345,8 @@
     "newNotice": "+ Neue Mitteilung",
     "noMatchSearch": "Keine Mitteilungen entsprechen Ihrer Suche",
     "noNoticesFound": "Keine Mitteilungen gefunden",
-    "publishedOn": "Veröffentlicht am {date}",
-    "by": "von {author}",
+    "publishedOn": "Veröffentlicht am {{date}}",
+    "by": "von {{author}}",
     "important": "Wichtig",
     "announcement": "Ankündigung",
     "update": "Aktualisierung",
@@ -347,7 +359,7 @@
     "notificationsEnabled": "✓ Benachrichtigungen aktiviert",
     "enablePushNotifications": "🔔 Push-Benachrichtigungen aktivieren",
     "refresh": "↻ Aktualisieren",
-    "publishedBy": "Veröffentlicht von {author}",
+    "publishedBy": "Veröffentlicht von {{author}}",
     "readByRecipients": "Gelesen von {{readCount}}/{{totalRecipients}} Empfängern",
     "sendWhatsAppAlert": "📱 WhatsApp-Alarm senden",
     "sendSMSAlert": "💬 SMS-Alarm senden",

@@ -272,6 +272,18 @@
     "closeLeaderboard": "Cerrar Clasificación"
   },
   "tacticalPage": {
+    "weatherOptions": {
+      "lightBreeze": "Brisa Ligera",
+      "gentleWind": "Viento Suave",
+      "moderateBreeze": "Brisa Moderada",
+      "strongWind": "Viento Fuerte",
+      "stormConditions": "Condiciones de Tormenta"
+    },
+    "registrationStatus": {
+      "confirmed": "Confirmada",
+      "pending": "Pendiente",
+      "cancelled": "Cancelada"
+    },
   "title": "Panel táctico",
   "realTimeWrsAnalysis": "Análisis táctico WRS en tiempo real",
   "regattaMap": "Mapa de regata",
@@ -333,8 +345,8 @@
     "newNotice": "+ Nuevo Aviso",
     "noMatchSearch": "No hay avisos que coincidan con tu búsqueda",
     "noNoticesFound": "No se encontraron avisos",
-    "publishedOn": "Publicado el {date}",
-    "by": "por {author}",
+    "publishedOn": "Publicado el {{date}}",
+    "by": "por {{author}}",
     "important": "Importante",
     "announcement": "Anuncio",
     "update": "Actualización",
@@ -347,7 +359,7 @@
     "notificationsEnabled": "✓ Notificaciones habilitadas",
     "enablePushNotifications": "🔔 Habilitar notificaciones push",
     "refresh": "↻ Actualizar",
-    "publishedBy": "Publicado por {author}",
+    "publishedBy": "Publicado por {{author}}",
     "readByRecipients": "Leído por {{readCount}}/{{totalRecipients}} destinatarios",
     "sendWhatsAppAlert": "📱 Enviar alerta WhatsApp",
     "sendSMSAlert": "💬 Enviar alerta SMS",
