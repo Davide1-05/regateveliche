@@ -28,7 +28,7 @@ interface BuoyMapManagerProps {
 }
 
 // API base URL
-const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:8000';
+const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://api.sail.local';
 
 // Helper per ottenere gli header con il token JWT
 const getAuthHeaders = (includeContentType: boolean = true): Record<string, string> => {
@@ -163,10 +163,10 @@ const BuoyMapManager: React.FC<BuoyMapManagerProps> = ({
       const initialLon = Number(centerLon) || 10.0;
       const map = L.map('buoy-map').setView([initialLat, initialLon], zoom);
 
-      L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
-        attribution: t('buoyMapManager.osmAttribution'),
-        subdomains: 'abcd',
-        maxZoom: 20,
+      L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
+        maxZoom: 19,
+        className: 'map-tiles-dark',
       }).addTo(map);
 
       mapRef.current = map;

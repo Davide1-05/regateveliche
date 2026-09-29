@@ -23,7 +23,7 @@ interface UseDashboardStatsReturn {
   isPollingActive: boolean;
 }
 
-const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:8000';
+const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://api.sail.local';
 const DEFAULT_POLLING_INTERVAL = 30000;
 
 export function useDashboardStats(

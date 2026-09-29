@@ -59,7 +59,7 @@ export function OfficialNoticeBoardPage() {
 
   const fetchNotices = async () => {
     try {
-      const response = await axios.get(`${import.meta.env.VITE_API_URL || 'http://localhost:8000'}/notices`)
+      const response = await axios.get(`${import.meta.env.VITE_API_URL || 'http://api.sail.local'}/notices`)
       setNotices(response.data)
     } catch (error: any) {
       console.error('Failed to fetch notices:', error)
@@ -102,7 +102,7 @@ export function OfficialNoticeBoardPage() {
 
   const markAsRead = async (noticeId: number) => {
     try {
-      await axios.post(`${import.meta.env.VITE_API_URL || 'http://localhost:8000'}/notices/${noticeId}/mark-read`)
+      await axios.post(`${import.meta.env.VITE_API_URL || 'http://api.sail.local'}/notices/${noticeId}/mark-read`)
       
       // Update local state
       setNotices(prev => prev.map(n => 
@@ -121,7 +121,7 @@ export function OfficialNoticeBoardPage() {
 
   const sendWhatsAppNotification = async (noticeId: number) => {
     try {
-      await axios.post(`${import.meta.env.VITE_API_URL || 'http://localhost:8000'}/notices/${noticeId}/notify-whatsapp`)
+      await axios.post(`${import.meta.env.VITE_API_URL || 'http://api.sail.local'}/notices/${noticeId}/notify-whatsapp`)
       alert(t('noticeBoardPage.whatsappNotificationSent'))
     } catch (error) {
       console.error('Failed to send WhatsApp notification:', error)
@@ -130,7 +130,7 @@ export function OfficialNoticeBoardPage() {
 
   const sendSMSNotification = async (noticeId: number) => {
     try {
-      await axios.post(`${import.meta.env.VITE_API_URL || 'http://localhost:8000'}/notices/${noticeId}/notify-sms`)
+      await axios.post(`${import.meta.env.VITE_API_URL || 'http://api.sail.local'}/notices/${noticeId}/notify-sms`)
       alert(t('noticeBoardPage.smsNotificationSent'))
     } catch (error) {
       console.error('Failed to send SMS notification:', error)

@@ -39,7 +39,7 @@ export function PaymentPage() {
 
   const fetchPaymentData = async (id: string) => {
     try {
-      const regattaResponse = await axios.get(`${import.meta.env.VITE_API_URL || 'http://localhost:8000'}/regattas/${id}`)
+      const regattaResponse = await axios.get(`${import.meta.env.VITE_API_URL || 'http://api.sail.local'}/regattas/${id}`)
       setRegatta(regattaResponse.data.regatta || regattaResponse.data)
 
       const savedRegistration = sessionStorage.getItem('pending_registration')
@@ -91,7 +91,7 @@ export function PaymentPage() {
 
       // Inviamo al backend il pagamento INSIEME ai dati della registrazione sospesa
       const response = await axios.post(
-        `${import.meta.env.VITE_API_URL || 'http://localhost:8000'}/payments`,
+        `${import.meta.env.VITE_API_URL || 'http://api.sail.local'}/payments`,
         {
           amount: fee,
           payment_method: methodToUse,

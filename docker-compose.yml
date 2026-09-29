@@ -1,21 +1,16 @@
-version: '3.8'
-
 services:
-  # Reverse Proxy with automatic HTTPS
+  # Reverse Proxy
   traefik:
-    image: traefik:v3.0
+    image: traefik:latest
     container_name: sail-traefik
     command:
       - "--api.insecure=true"
       - "--providers.docker=true"
       - "--providers.docker.exposedbydefault=false"
       - "--entrypoints.web.address=:80"
-      - "--entrypoints.web.http.redirections.entrypoint.to=websecure"
-      - "--entrypoints.websecure.address=:443"
     ports:
       - "80:80"
-      - "443:443"
-      - "8080:8080"  # Traefik dashboard
+      - "8080:8080"  # Dashboard Traefik
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock:ro
     restart: always
@@ -31,21 +26,21 @@ services:
     volumes:
       - postgres_data:/var/lib/postgresql/data
     ports:
-      - "5432:5432"
+      - "5433:5432"  # Esposto su 5433 all'esterno per evitare conflitti con Ubuntu
     restart: always
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U sail_user"]
-      interval: 10s
-      timeout: 5s
+      test: ["CMD-SHELL", "pg_isready -U sail_user -d sail_platform"]
+      interval: 5s
+      timeout: 3s
       retries: 5
 
-  # Mailcatcher for email testing (development)
+  # Mailcatcher for email testing
   mailcatcher:
     image: schickling/mailcatcher
     container_name: sail-mailcatcher
     ports:
-      - "1080:1080"  # Web interface
-      - "2525:2525"  # SMTP port
+      - "1080:1080"
+      - "2525:2525"
     restart: always
 
   # FastAPI Backend
@@ -62,6 +57,8 @@ services:
       MAIL_SERVER: mailcatcher
       MAIL_PORT: 2525
       MAIL_USE_TLS: false
+    volumes:
+      - ./uploads:/app/uploads
     depends_on:
       postgres:
         condition: service_healthy

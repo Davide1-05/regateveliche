@@ -13,7 +13,7 @@ export interface UserData {
   operationalStatus?: 'available' | 'racing' | 'offline';
 }
 
-const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:8000';
+const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://api.sail.local';
 
 const UserProfileDrawer: React.FC<{ onLogout?: () => void }> = ({ onLogout }) => {
   const { t } = useTranslation();

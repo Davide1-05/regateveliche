@@ -72,7 +72,7 @@ interface SimulationResult {
 // API SERVICE & AUTH HELPER
 // ============================================================================
 
-const API_BASE = import.meta.env.VITE_API_URL || 'http://localhost:8000';
+const API_BASE = import.meta.env.VITE_API_URL || 'http://api.sail.local';
 
 const getAuthHeaders = (): Record<string, string> => {
   const token = localStorage.getItem('token') || localStorage.getItem('access_token');

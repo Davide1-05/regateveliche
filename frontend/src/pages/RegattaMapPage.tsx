@@ -162,7 +162,7 @@ function createMarkIcon(type: string, letter: string): L.DivIcon {
   });
 }
 
-const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:8000';
+const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://api.sail.local';
 
 const MARK_TYPE_DISPLAY: Record<string, string> = {
   windward: 'Bolina',
@@ -476,10 +476,10 @@ const RegattaMapPage: React.FC = () => {
     updateZoom();
     map.on('zoomend', updateZoom);
 
-    L.tileLayer('https://cartodb-basemaps-{s}.global.ssl.fastly.net/dark_all/{z}/{x}/{y}.png', {
-      attribution: t('buoyMapManager.osmAttribution'),
-      subdomains: 'abcd',
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
       maxZoom: 19,
+      className: 'map-tiles-dark',
     }).addTo(map);
 
     updateMapWithMarks();

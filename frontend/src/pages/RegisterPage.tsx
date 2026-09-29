@@ -5,7 +5,7 @@ import axios from 'axios'
 import backgroundImg from '../images/background.png'
 import LanguageSwitcher from '../components/LanguageSwitcher'
 
-const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:8000'
+const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://api.sail.local'
 
 // Validazione email standard
 const isValidEmail = (email: string): boolean => {

@@ -26,7 +26,7 @@ interface ClubMember {
   created_at: string
 }
 
-const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:8000'
+const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://api.sail.local'
 
 // Elenco completo di tutte le nazioni del mondo
 const WORLD_COUNTRIES = [

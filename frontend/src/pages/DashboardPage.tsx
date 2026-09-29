@@ -9,7 +9,7 @@ import { usePluginState } from '../config/featureFlags';
 import { useDashboardStats } from '../hooks/useDashboardStats';
 import UserProfileDrawer from '../components/UserProfileDrawer';
 
-const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:8000';
+const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://api.sail.local';
 
 function DashboardPage() {
   const { t } = useTranslation();

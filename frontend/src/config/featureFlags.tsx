@@ -16,7 +16,8 @@
 import { useState, useEffect } from 'react';
 
 // TODO: centralizzare in un client API unico (vedi item "URL hardcoded" del recap).
-const API_BASE_URL = 'http://localhost:8000';
+//const API_BASE_URL = 'http://api.sail.local';
+const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://api.sail.local';
 
 // Storage keys for feature flags in localStorage
 /**

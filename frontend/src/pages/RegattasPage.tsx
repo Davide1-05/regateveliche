@@ -67,7 +67,7 @@ interface RegistrationEntry {
   crew_members: CrewMemberView[]
 }
 
-const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:8000'
+const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://api.sail.local'
 const DEFAULT_CENTER_LAT = 44.0
 const DEFAULT_CENTER_LON = 10.0
 
