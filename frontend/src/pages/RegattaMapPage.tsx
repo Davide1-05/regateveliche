@@ -115,21 +115,24 @@ const BOAT_COLORS = [
   '#8b5cf6',
 ];
 
+// Flotta compatta: scarti prestazionali realistici tra il 96% e il 104%
+const BOAT_PERFORMANCE = [1.04, 1.02, 1.00, 0.98, 0.96];
+
 function getBoatColor(index: number): string {
   return BOAT_COLORS[index % BOAT_COLORS.length];
 }
 
 function createBoatIcon(color: string, heading: number): L.DivIcon {
-  const svg = `
-    <svg xmlns="http://www.w3.org/2000/svg" width="24" height="36" viewBox="0 0 24 36">
-      <g transform="rotate(${heading}, 12, 18)">
+  const html = `
+    <div class="boat-icon-inner" style="width: 24px; height: 36px; transform: rotate(${heading}deg); transform-origin: 12px 18px; will-change: transform;">
+      <svg xmlns="http://www.w3.org/2000/svg" width="24" height="36" viewBox="0 0 24 36">
         <path d="M12 2 L20 32 Q12 36 4 32 Z" fill="${color}" stroke="white" stroke-width="2"/>
         <circle cx="12" cy="18" r="3" fill="white" opacity="0.6"/>
-      </g>
-    </svg>`;
+      </svg>
+    </div>`;
 
   return L.divIcon({
-    html: `<div style="background-image: url('data:image/svg+xml;base64,${btoa(svg)}'); width: 24px; height: 36px; background-size: contain; background-repeat: no-repeat;"></div>`,
+    html,
     iconSize: [24, 36],
     iconAnchor: [12, 18],
     className: '',
@@ -203,6 +206,7 @@ const RegattaMapPage: React.FC = () => {
 
   const [selectedBoatId, setSelectedBoatId] = useState<string | null>(null);
   const [isLiveTracking, setIsLiveTracking] = useState(true);
+  const [simulationSpeed, setSimulationSpeed] = useState<number>(1);
 
   const [windDirection, setWindDirection] = useState(180);
   const [windSpeed, setWindSpeed] = useState(12);
@@ -228,8 +232,6 @@ const RegattaMapPage: React.FC = () => {
     courseMarks: [],
   });
 
-  const REFERENCE_ZOOM = 14;
-  const currentZoomRef = useRef(14);
   const windStateRef = useRef({ direction: 180, speed: 12 });
   const boatWaypointIndexRef = useRef<Record<string, number>>({});
   const courseBoundsRef = useRef<{ minLat: number; maxLat: number; minLon: number; maxLon: number; padding: number }>({
@@ -412,11 +414,14 @@ const RegattaMapPage: React.FC = () => {
       ).addTo(map).bindPopup(`<b>${t('mapPage.finishLine')}</b>`);
     }
 
+    // Linea di partenza a pettine ordinata
     boats.forEach((boat, index) => {
       const color = getBoatColor(index);
-      const icon = createBoatIcon(color, 180);
-      const initialLat = mapConfig.centerLat + (index * 0.002);
-      const initialLon = mapConfig.centerLon + (index * 0.002);
+      const icon = createBoatIcon(color, 0);
+
+      const lateralOffset = (index - 2) * 0.0009;
+      const initialLat = mapConfig.centerLat - 0.0035;
+      const initialLon = mapConfig.centerLon + lateralOffset;
 
       const marker = L.marker([initialLat, initialLon], { icon })
         .bindPopup(`<b>${boat.boatName}</b><br>Sail: ${boat.sailNumber}<br>Skipper: ${boat.skipperName}`)
@@ -438,9 +443,9 @@ const RegattaMapPage: React.FC = () => {
         clubName: boat.clubName,
         latitude: initialLat,
         longitude: initialLon,
-        heading: 180 + (index * 10),
-        sog: 6.5 + index * 0.4,
-        cog: 175 + (index * 5),
+        heading: 0,
+        sog: 6.5 * BOAT_PERFORMANCE[index % BOAT_PERFORMANCE.length],
+        cog: 0,
         timestamp: new Date(),
       };
     });
@@ -469,12 +474,6 @@ const RegattaMapPage: React.FC = () => {
 
     const map = L.map(mapEl).setView([mapConfig.centerLat, mapConfig.centerLon], mapConfig.zoom);
     mapRef.current = map;
-
-    const updateZoom = () => {
-      currentZoomRef.current = map.getZoom();
-    };
-    updateZoom();
-    map.on('zoomend', updateZoom);
 
     L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
       attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
@@ -529,7 +528,7 @@ const RegattaMapPage: React.FC = () => {
       }
     } catch (error) {
       console.error('Errore durante il calcolo WRS con FastAPI, fallback locale:', error);
-      
+
       const fallbackList: LeaderboardEntry[] = payloadBoats.map((b, idx) => {
         const factor = 0.91 + ((idx * 7) % 15) * 0.009;
         const corrected = b.elapsed_seconds * factor;
@@ -560,14 +559,19 @@ const RegattaMapPage: React.FC = () => {
     }
   }, [selectedRegattaId, marks, boats]);
 
+  // ============================================================================
+  // MOTORE DI SIMULAZIONE CINEMATICO A 10 Hz (VMG Positivo + Raggio Boea Calibrato)
+  // ============================================================================
   useEffect(() => {
     if (!isLiveTracking || isRaceFinished || loading) return;
 
+    const TICK_INTERVAL_MS = 100;
     const interval = setInterval(() => {
-      raceClockRef.current += 12;
+      raceClockRef.current += (2.0 / 10) * simulationSpeed;
 
-      windStateRef.current.direction = Math.max(0, Math.min(360, windStateRef.current.direction + (Math.random() - 0.5) * 20));
-      windStateRef.current.speed = Math.max(1, Math.min(40, windStateRef.current.speed + (Math.random() - 0.5) * 4));
+      // Micro-variazioni del vento
+      windStateRef.current.direction = Math.max(0, Math.min(360, windStateRef.current.direction + (Math.random() - 0.5) * 0.8));
+      windStateRef.current.speed = Math.max(5, Math.min(35, windStateRef.current.speed + (Math.random() - 0.5) * 0.2));
 
       const currentWindDir = windStateRef.current.direction;
       const currentWindSpd = windStateRef.current.speed;
@@ -582,10 +586,11 @@ const RegattaMapPage: React.FC = () => {
         if (!currentPos || !marks.length) return;
 
         let waypointIndex = boatWaypointIndexRef.current[boat.id] ?? 0;
-        
+
+        // Se ha terminato tutte le boe
         if (waypointIndex >= marks.length) {
-          const baseTime = 650 + (index * 75);
-          const elapsed = Math.round(baseTime + (Math.random() * 20));
+          const baseTime = 580 + (index * 25);
+          const elapsed = Math.round(baseTime + (Math.random() * 10));
           finishedBoatsRef.current[boat.id] = {
             boatId: boat.id,
             boatName: boat.boatName,
@@ -602,17 +607,19 @@ const RegattaMapPage: React.FC = () => {
         const targetMark = marks[waypointIndex];
         if (!targetMark) return;
 
+        // Vettore verso la boa target
         const dLat = targetMark.latitude - currentPos.latitude;
         const dLon = targetMark.longitude - currentPos.longitude;
-        const distanceToTarget = Math.sqrt(dLat * dLat + dLon * dLon);
+        const dist = Math.sqrt(dLat * dLat + dLon * dLon);
 
         const isFinishTarget = targetMark.mark_type === 'finish' || waypointIndex >= marks.length - 1;
-        const waypointReachedThreshold = isFinishTarget ? 0.005 : 0.004;
+        // Raggio di intercettamento calibrato: impedisce gli overshoot alle alte velocità
+        const waypointReachedThreshold = isFinishTarget ? 0.0048 : 0.0038;
 
-        if (distanceToTarget < waypointReachedThreshold) {
+        if (dist < waypointReachedThreshold) {
           if (isFinishTarget) {
-            const baseTime = 650 + (index * 75);
-            const elapsed = Math.round(baseTime + (Math.random() * 20));
+            const baseTime = 580 + (index * 25);
+            const elapsed = Math.round(baseTime + (Math.random() * 10));
 
             finishedBoatsRef.current[boat.id] = {
               boatId: boat.id,
@@ -640,104 +647,86 @@ const RegattaMapPage: React.FC = () => {
             }
             return;
           } else {
+            // Avanzamento certo alla boa successiva
             boatWaypointIndexRef.current[boat.id] = waypointIndex + 1;
             return;
           }
         }
 
-        const bearingToTarget = Math.atan2(dLon, dLat) * (180 / Math.PI);
-        const maxDriftDegrees = 0.004;
-        const windAngleFromHeading = ((currentWindDir - bearingToTarget + 360) % 360);
-        const isUpwindLeg = windAngleFromHeading < 90 || windAngleFromHeading > 270;
-        const isDownwindLeg = windAngleFromHeading > 90 && windAngleFromHeading < 270;
+        // Rotta diretta esatta verso la boa (0° = N, 90° = E, 180° = S, 270° = W)
+        const bearingToMark = (Math.atan2(dLon, dLat) * (180 / Math.PI) + 360) % 360;
 
-        let targetHeading = bearingToTarget;
+        // Verifichiamo se stiamo risalendo il vento (angolo inferiore a 50°)
+        const angleToWind = Math.abs(((bearingToMark - currentWindDir + 180 + 360) % 360) - 180);
+        const isUpwind = angleToWind < 50;
 
-        if (isUpwindLeg) {
-          const tackingAngle = 45 + Math.random() * 10;
-          const currentTack = boatWaypointIndexRef.current[`${boat.id}-tack`] ?? 0;
-          const tackOffset = currentTack === 0 ? tackingAngle : -tackingAngle;
-          const preferredHeading = currentWindDir + tackOffset;
-          const headingDiff = Math.abs(((preferredHeading - bearingToTarget + 360) % 360));
+        let targetHeading = bearingToMark;
 
-          if (headingDiff > 180) {
-            targetHeading = preferredHeading;
-          } else {
-            targetHeading = currentWindDir - tackOffset;
+        if (isUpwind) {
+          // Virata a VMG POSITIVO GARANTITO:
+          // Bordeggiamo a +/- 34° RISPETTO ALLA BOA, mai allontanandosi!
+          const tackAngle = 32 + (index * 2);
+          const tackStateKey = `${boat.id}-tack`;
+          const tackTimerKey = `${boat.id}-tack-timer`;
+
+          const currentTack = boatWaypointIndexRef.current[tackStateKey] ?? (index % 2);
+          const tackSign = currentTack === 0 ? 1 : -1;
+
+          targetHeading = (bearingToMark + tackSign * tackAngle + 360) % 360;
+
+          // Inversione mure ogni 4-5 secondi
+          const timer = (boatWaypointIndexRef.current[tackTimerKey] ?? 0) + 1;
+          boatWaypointIndexRef.current[tackTimerKey] = timer;
+          const switchInterval = 42 + (index * 8);
+
+          if (timer >= switchInterval) {
+            boatWaypointIndexRef.current[tackStateKey] = currentTack === 0 ? 1 : 0;
+            boatWaypointIndexRef.current[tackTimerKey] = 0;
           }
-
-          if (Math.random() < 0.02) {
-            boatWaypointIndexRef.current[`${boat.id}-tack`] =
-              ((boatWaypointIndexRef.current[`${boat.id}-tack`] ?? 0) + 1) % 2;
-          }
-        } else if (isDownwindLeg) {
-          targetHeading = bearingToTarget;
-          const oscillation = Math.sin(Date.now() / 8000 + index * 2) * 15;
-          targetHeading += oscillation;
-        }
-
-        targetHeading = ((targetHeading % 360) + 360) % 360;
-
-        const apparentWindAngle = Math.abs(((currentWindDir - currentPos.heading + 540) % 360) - 180);
-        const isReaching = (apparentWindAngle > 40 && apparentWindAngle < 140);
-        const windSpeedFactor = Math.pow(currentWindSpd / 10, 1.5);
-        let baseSpeed: number;
-
-        if (isReaching) {
-          baseSpeed = 7.2 + (index * 1.2);
-        } else if (apparentWindAngle < 40 || apparentWindAngle > 140) {
-          baseSpeed = 4.5 + (index * 0.9);
         } else {
-          baseSpeed = 5.8 + (index * 1.0);
+          // Andatura portante o traverso: rotta con piccolo offset e leggera onda
+          const spread = (index - 2) * 1.5;
+          const wave = Math.sin((Date.now() / 4000) + index) * 3;
+          targetHeading = (bearingToMark + spread + wave + 360) % 360;
         }
 
-        const maxSpeed = isReaching ? 13.5 : 9.5;
-        const targetSpeed = Math.min(maxSpeed, baseSpeed * windSpeedFactor + (Math.random() - 0.5) * 1);
+        // Calcolo velocità SOG
+        const boatPerf = BOAT_PERFORMANCE[index % BOAT_PERFORMANCE.length];
+        const baseSpeed = (isUpwind ? 5.8 : 7.6) * boatPerf;
+        const targetSpeed = baseSpeed + (Math.sin(Date.now() / 3000 + index) * 0.25);
 
-        const headingRad = (targetHeading - 90) * (Math.PI / 180);
-        const zoomScale = Math.pow(2, currentZoomRef.current - REFERENCE_ZOOM);
-        const speedFactor = 0.00025 * targetSpeed / zoomScale;
+        // Cinematica ortodromica attiva
+        const step = 0.00015 * targetSpeed * simulationSpeed;
+        const headingRad = (targetHeading * Math.PI) / 180;
 
-        let newLat = currentPos.latitude + speedFactor * Math.cos(headingRad);
-        let newLon = currentPos.longitude + speedFactor * Math.sin(headingRad);
-
-        const leewayAngle = isUpwindLeg ? 4 : 2;
-        const cogDirection = targetHeading + (Math.random() > 0.5 ? leewayAngle : -leewayAngle);
-
-        const driftLat = newLat - currentPos.latitude;
-        const driftLon = newLon - currentPos.longitude;
-        const totalDrift = Math.sqrt(driftLat * driftLat + driftLon * driftLon);
-
-        if (totalDrift > maxDriftDegrees) {
-          const normalizedScale = maxDriftDegrees / totalDrift;
-          newLat = currentPos.latitude + driftLat * normalizedScale;
-          newLon = currentPos.longitude + driftLon * normalizedScale;
-        }
-
-        const latDiffFromTarget = newLat - targetMark.latitude;
-        const lonDiffFromTarget = newLon - targetMark.longitude;
-        if (latDiffFromTarget * dLat < 0 || lonDiffFromTarget * dLon < 0) {
-          newLat = targetMark.latitude + latDiffFromTarget * 0.5;
-          newLon = targetMark.longitude + lonDiffFromTarget * 0.5;
-        }
+        const newLat = currentPos.latitude + step * Math.cos(headingRad);
+        const newLon = currentPos.longitude + step * Math.sin(headingRad);
 
         const updatedBoat: TelemetryPoint = {
           ...currentPos,
           latitude: newLat,
           longitude: newLon,
-          heading: targetHeading + (Math.random() - 0.5) * 2,
+          heading: targetHeading,
           sog: targetSpeed,
-          cog: cogDirection,
+          cog: targetHeading,
           timestamp: new Date(),
         };
 
         boatPositionsRef.current[boat.id] = updatedBoat;
 
+        // Aggiornamento DOM isolato (Zero Flickering)
         const marker = markersRef.current.get(boat.id);
         if (marker) {
-          const color = getBoatColor(index);
-          marker.setIcon(createBoatIcon(color, updatedBoat.heading));
           marker.setLatLng([updatedBoat.latitude, updatedBoat.longitude]);
+
+          const el = marker.getElement();
+          if (el) {
+            const inner = el.querySelector('.boat-icon-inner') as HTMLElement | null;
+            if (inner) {
+              inner.style.transform = `rotate(${Math.round(updatedBoat.heading)}deg)`;
+            }
+          }
+
           marker.setPopupContent(
             `<b>${boat.boatName}</b><br>Sail: ${boat.sailNumber}<br>Speed: ${updatedBoat.sog.toFixed(1)} kn<br>Heading: ${Math.round(updatedBoat.heading)}°`
           );
@@ -747,10 +736,10 @@ const RegattaMapPage: React.FC = () => {
       if (boats.length > 0 && Object.keys(finishedBoatsRef.current).length >= boats.length) {
         finalizeLeaderboard();
       }
-      }, 2000);
+    }, TICK_INTERVAL_MS);
 
     return () => clearInterval(interval);
-  }, [isLiveTracking, isRaceFinished, loading, boats, marks, finalizeLeaderboard, t]);
+  }, [isLiveTracking, isRaceFinished, loading, boats, marks, finalizeLeaderboard, simulationSpeed, t]);
 
   const handleSelectBoat = useCallback((boatId: string) => {
     setSelectedBoatId(boatId === selectedBoatId ? null : boatId);
@@ -807,6 +796,25 @@ const RegattaMapPage: React.FC = () => {
           )}
 
           <nav className="flex gap-3 items-center">
+            {/* Selettore Velocità Simulazione */}
+            {!isRaceFinished && (
+              <div className="flex items-center bg-slate-700/80 rounded-lg p-0.5 border border-slate-600 shadow-inner">
+                {[0.5, 1, 2, 5].map((spd) => (
+                  <button
+                    key={spd}
+                    onClick={() => setSimulationSpeed(spd)}
+                    className={`px-2.5 py-1 text-xs font-bold rounded transition-colors cursor-pointer ${
+                      simulationSpeed === spd
+                        ? 'bg-cyan-500 text-slate-950 shadow-sm'
+                        : 'text-slate-300 hover:text-white'
+                    }`}
+                  >
+                    {spd}x
+                  </button>
+                ))}
+              </div>
+            )}
+
             {isRaceFinished ? (
               <span className="bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 px-3 py-1 rounded text-xs font-bold uppercase tracking-wider">
                 ✓ {t('mapPage.raceFinished')}
@@ -814,7 +822,7 @@ const RegattaMapPage: React.FC = () => {
             ) : (
               <button
                 onClick={() => setIsLiveTracking(!isLiveTracking)}
-                className={`px-3 py-1 rounded text-sm font-semibold transition-colors ${
+                className={`px-3 py-1 rounded text-sm font-semibold transition-colors cursor-pointer ${
                   isLiveTracking ? 'bg-green-600 hover:bg-green-700' : 'bg-slate-600 hover:bg-slate-700'
                 }`}
               >
@@ -830,7 +838,7 @@ const RegattaMapPage: React.FC = () => {
                 localStorage.removeItem('user');
                 window.location.href = '/login';
               }}
-              className="bg-red-600 px-3 py-1 rounded text-sm hover:bg-red-700 transition-colors font-semibold"
+              className="bg-red-600 px-3 py-1 rounded text-sm hover:bg-red-700 transition-colors font-semibold cursor-pointer"
             >
               {t('common.logout')}
             </button>
@@ -848,13 +856,13 @@ const RegattaMapPage: React.FC = () => {
             <div className="absolute bottom-6 left-1/2 -translate-x-1/2 z-[1000] flex gap-3 animate-bounce">
               <button
                 onClick={() => setShowLeaderboardModal(true)}
-                className="bg-gradient-to-r from-amber-500 to-yellow-500 hover:from-amber-600 hover:to-yellow-600 text-slate-950 font-bold px-6 py-3 rounded-xl shadow-2xl flex items-center gap-2 text-base transition-transform transform active:scale-95 border-2 border-yellow-300"
+                className="bg-gradient-to-r from-amber-500 to-yellow-500 hover:from-amber-600 hover:to-yellow-600 text-slate-950 font-bold px-6 py-3 rounded-xl shadow-2xl flex items-center gap-2 text-base transition-transform transform active:scale-95 border-2 border-yellow-300 cursor-pointer"
               >
                 🏆 {t('mapPage.viewOfficialWrsLeaderboard')}
               </button>
               <button
                 onClick={resetRaceState}
-                className="bg-slate-800/90 hover:bg-slate-700 text-white font-semibold px-4 py-3 rounded-xl shadow-xl border border-slate-600 text-sm backdrop-blur-md"
+                className="bg-slate-800/90 hover:bg-slate-700 text-white font-semibold px-4 py-3 rounded-xl shadow-xl border border-slate-600 text-sm backdrop-blur-md cursor-pointer"
               >
                 🔄 {t('mapPage.restartRace')}
               </button>
@@ -877,7 +885,7 @@ const RegattaMapPage: React.FC = () => {
                   }
                   setShowLeaderboardModal(true);
                 }}
-                className="text-xs text-amber-400 hover:underline font-bold"
+                className="text-xs text-amber-400 hover:underline font-bold cursor-pointer"
               >
                 {t('mapPage.leaderboardButton')} 🏆
               </button>
@@ -889,7 +897,7 @@ const RegattaMapPage: React.FC = () => {
                   <button
                     key={boat.id}
                     onClick={() => handleSelectBoat(boat.id)}
-                    className={`w-full text-left p-3 rounded-lg border transition-all ${
+                    className={`w-full text-left p-3 rounded-lg border transition-all cursor-pointer ${
                       selectedBoatId === boat.id
                         ? 'bg-cyan-500/20 border-cyan-400 shadow-md'
                         : 'bg-slate-700/50 border-transparent hover:bg-slate-700 hover:border-slate-600'
@@ -1019,7 +1027,7 @@ const RegattaMapPage: React.FC = () => {
         </div>
       </main>
 
-      {/* Modale Classifica */}
+      {/* Modale Classifica Ufficiale WRS */}
       {showLeaderboardModal && (
         <div className="fixed inset-0 bg-slate-950/80 backdrop-blur-md z-[2000] flex items-center justify-center p-4">
           <div className="bg-slate-900 border border-slate-700 w-full max-w-4xl rounded-2xl shadow-2xl overflow-hidden flex flex-col max-h-[90vh]">
@@ -1037,7 +1045,7 @@ const RegattaMapPage: React.FC = () => {
               </div>
               <button
                 onClick={() => setShowLeaderboardModal(false)}
-                className="text-slate-400 hover:text-white bg-slate-800 hover:bg-slate-700 w-9 h-9 flex items-center justify-center rounded-lg text-lg transition-colors border border-slate-700"
+                className="text-slate-400 hover:text-white bg-slate-800 hover:bg-slate-700 w-9 h-9 flex items-center justify-center rounded-lg text-lg transition-colors border border-slate-700 cursor-pointer"
               >
                 ✕
               </button>
@@ -1117,13 +1125,13 @@ const RegattaMapPage: React.FC = () => {
               <div className="flex gap-3">
                 <button
                   onClick={resetRaceState}
-                  className="px-4 py-2 bg-slate-700 hover:bg-slate-600 text-white rounded-lg text-xs font-semibold transition-colors border border-slate-600"
+                  className="px-4 py-2 bg-slate-700 hover:bg-slate-600 text-white rounded-lg text-xs font-semibold transition-colors border border-slate-600 cursor-pointer"
                 >
                   {t('mapPage.restartRace')}
                 </button>
                 <button
                   onClick={() => setShowLeaderboardModal(false)}
-                  className="px-5 py-2 bg-cyan-600 hover:bg-cyan-500 text-white rounded-lg text-xs font-bold transition-colors shadow-lg shadow-cyan-600/20"
+                  className="px-5 py-2 bg-cyan-600 hover:bg-cyan-500 text-white rounded-lg text-xs font-bold transition-colors shadow-lg shadow-cyan-600/20 cursor-pointer"
                 >
                   {t('mapPage.closeLeaderboard')}
                 </button>
