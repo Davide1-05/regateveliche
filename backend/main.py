@@ -421,17 +421,19 @@ def refresh_access_token(payload: RefreshTokenRequest, db: Session = Depends(get
 @app.post("/api/v1/auth/forgot-password")
 def forgot_password(req: ForgotPasswordRequest, db: Session = Depends(get_db)):
     target_email = req.email.strip().lower()
+    print(f"\n[DEBUG] Richiesta reset per email: '{target_email}'", flush=True)
+    
     user = db.exec(select(User).where(User.email == target_email)).first()
     if not user:
+        print(f"[DEBUG] ATTENZIONE: Nessun utente trovato nel DB con email '{target_email}'!\n", flush=True)
         return {"message": "Se l'indirizzo email è registrato, riceverai a breve le istruzioni di recupero."}
-    
-    # Generiamo il token e lo stampiamo in console per il debug locale
+
     reset_token = create_password_reset_token(user.email)
-    
-    print("\n==============================================")
-    print(f"🔗 LINK DI RESET PASSWORD: http://localhost:5173/reset-password?token={reset_token}")
-    print("==============================================\n")
-    
+
+    print("\n==============================================", flush=True)
+    print(f"🔗 LINK DI RESET PASSWORD: http://sail.local/reset-password?token={reset_token}", flush=True)
+    print("==============================================\n", flush=True)
+
     return {"message": "Se l'indirizzo email è registrato, riceverai a breve le istruzioni di recupero."}
 
 @app.post("/auth/reset-password")
