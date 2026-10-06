@@ -46,7 +46,7 @@ from backend.models import (
 )
 from backend.algorithms.tactical_timing import TacticalTimingEngine, StartLine as TimingStartLine, RaceTiming
 from backend.algorithms.ocs_detection import check_ocs_violation
-from backend.services.scoring_service import ScoringService
+from backend.services.scoring_service import ScoringService, calculate_official_leaderboard
 
 app = FastAPI(title="Regatta Management Platform API")
 
@@ -1255,31 +1255,22 @@ async def calculate_race_results(request: ScoringRequest, current_user: User = D
         raise HTTPException(status_code=500, detail=str(e))
 
 @app.post("/api/scoring/calculate-wrs")
-async def calculate_wrs(payload: CalculateWRSRequest, current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+def calculate_wrs(
+    payload: CalculateWRSRequest,
+    current_user: Optional[User] = Depends(get_current_user),
+    db: Session = Depends(get_db)
+):
     if not payload.finished_boats:
         raise HTTPException(status_code=400, detail="Nessuna barca fornita per la classifica.")
 
-    service = ScoringService(db)
-    times_map = {b.sail_number: b.elapsed_seconds for b in payload.finished_boats}
-
-    custom_marks = None
-    if payload.marks and len(payload.marks) >= 2:
-        custom_marks = [
-            (m["latitude"], m["longitude"], m.get("mark_type", "mark"))
-            for m in payload.marks[1:-1]
-        ]
-
     try:
-        leaderboard = await service.calculate_race_results(
-            regatta_id=payload.regatta_id,
-            boat_times=times_map,
-            custom_marks=custom_marks,
-            start_time=payload.start_time
-        )
+        # Converte gli oggetti Pydantic nei dizionari attesi da calculate_official_leaderboard
+        boats_list = [boat.dict() for boat in payload.finished_boats]
+        leaderboard = calculate_official_leaderboard(boats_list)
         return {"leaderboard": leaderboard}
     except Exception as e:
         traceback.print_exc()
-        raise HTTPException(status_code=500, detail=str(e))
+        raise HTTPException(status_code=500, detail=f"Errore calcolo ORC: {str(e)}")
 
 @app.get("/standings/{regatta_id}")
 def get_regatta_standings(regatta_id: uuid.UUID, db: Session = Depends(get_db)):

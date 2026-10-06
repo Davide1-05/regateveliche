@@ -1,133 +1,100 @@
-import logging
-import uuid
-from typing import List, Dict, Optional
-from datetime import datetime, timedelta
-from sqlmodel import Session, select
+import json
+from pathlib import Path
+from typing import List, Dict, Any, Optional
 
-from backend.models import Race, Regatta, Registration, RaceResult
-from backend.algorithms.wrs_algorithm import WRSWeatherRoutingEngine, GRIBDataStore, RaceCourse
-from backend.repositories.polar_repository import PolarRepository
+# Risoluzione percorso file compatibile con ambiente host e container Docker (/app/backend o /app)
+BASE_DIR = Path(__file__).resolve().parent.parent
+DATA_PATH = BASE_DIR / "data" / "orc_certificates.json"
 
-logger = logging.getLogger(__name__)
+if not DATA_PATH.exists():
+    DATA_PATH = Path("/app/backend/data/orc_certificates.json")
+if not DATA_PATH.exists():
+    DATA_PATH = Path("/app/data/orc_certificates.json")
+
+def load_orc_database() -> Dict[str, Any]:
+    if DATA_PATH.exists():
+        with open(DATA_PATH, "r", encoding="utf-8") as f:
+            return json.load(f)
+    return {}
+
+ORC_DATABASE = load_orc_database()
+
+def calculate_official_leaderboard(finished_boats: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
+    global ORC_DATABASE
+    if not ORC_DATABASE:
+        ORC_DATABASE = load_orc_database()
+
+    leaderboard = []
+
+    for boat in finished_boats:
+        raw_sail = str(boat.get("sail_number", "")).strip().replace(" ", "-")
+        if not raw_sail.startswith("ITA-") and raw_sail.isdigit():
+            raw_sail = f"ITA-{raw_sail}"
+
+        elapsed = float(boat.get("elapsed_seconds", 0))
+        boat_id = str(boat.get("boat_id", raw_sail))
+        boat_name = boat.get("boat_name", "")
+        skipper_name = boat.get("skipper_name", "Skipper")
+        club_name = boat.get("club_name", "Circolo")
+
+        # Lookup sul catalogo ufficiale ORC
+        cert = ORC_DATABASE.get(raw_sail)
+        if cert:
+            tot_factor = float(cert.get("tot_factor", 1.0))
+            display_name = cert.get("boat_name") or boat_name or f"Barca {raw_sail}"
+            display_class = cert.get("boat_model") or club_name or "ORC"
+        else:
+            tot_factor = 1.0000
+            display_name = boat_name or f"Barca {raw_sail}"
+            display_class = club_name or "Libera"
+
+        # Formula ORC Time-on-Time: T_corretto = T_reale * ToT
+        corrected_seconds = round(elapsed * tot_factor, 1)
+
+        leaderboard.append({
+            "boatId": boat_id,
+            "boatName": display_name,
+            "sailNumber": raw_sail,
+            "skipperName": skipper_name,
+            "clubName": display_class,
+            "elapsedSeconds": elapsed,
+            "wrsFactor": tot_factor,
+            "correctedSeconds": corrected_seconds,
+            "rank": 0,
+            "deltaSeconds": 0.0
+        })
+
+    # Ordina per tempo compensato crescente
+    leaderboard.sort(key=lambda x: x["correctedSeconds"])
+
+    # Calcolo distacchi dal 1°
+    if leaderboard:
+        winner_time = leaderboard[0]["correctedSeconds"]
+        for idx, row in enumerate(leaderboard):
+            row["rank"] = idx + 1
+            row["deltaSeconds"] = round(row["correctedSeconds"] - winner_time, 1)
+
+    return leaderboard
+
 
 class ScoringService:
-    def __init__(self, db: Session):
+    """Classe di servizio richiesta dagli endpoint standard di main.py"""
+    def __init__(self, db=None):
         self.db = db
-        self.grib_store = GRIBDataStore()
-        self.wrs_engine = WRSWeatherRoutingEngine(self.grib_store)
-        self.polar_repo = PolarRepository()
 
     async def calculate_race_results(
-        self, 
-        regatta_id: uuid.UUID,
+        self,
+        regatta_id: Any,
         boat_times: Dict[str, float],
-        custom_marks: Optional[List[tuple]] = None,
-        start_time: Optional[datetime] = None
-    ) -> List[dict]:
-        # 1. Recupero Regata e Prova associata
-        regatta = self.db.exec(select(Regatta).where(Regatta.id == regatta_id)).first()
-        if not regatta:
-            raise ValueError(f"Regatta {regatta_id} non trovata")
-
-        race = self.db.exec(select(Race).where(Race.regatta_id == regatta_id)).first()
-        if not race:
-            race = Race(
-                regatta_id=regatta.id,
-                race_number=1,
-                scheduled_start=start_time or datetime.utcnow(),
-                course_type="WRS Course",
-                status="completed"
-            )
-            self.db.add(race)
-            self.db.commit()
-            self.db.refresh(race)
-
-        # 2. Percorso di regata
-        start_lat = regatta.latitude if regatta.latitude is not None else 41.1350
-        start_lon = regatta.longitude if regatta.longitude is not None else 9.5680
-        start_pos = (start_lat, start_lon)
-
-        marks = custom_marks or [(start_lat + 0.01, start_lon, "windward"), (start_lat, start_lon + 0.01, "run")]
-
-        course = RaceCourse(
-            id=1,
-            name=regatta.name,
-            start_position=start_pos,
-            marks=marks,
-            finish_position=start_pos
-        )
-
-        race_start = start_time or race.actual_start or race.scheduled_start or datetime.utcnow()
-        registrations = self.db.exec(select(Registration).where(Registration.regatta_id == regatta_id)).all()
-        reg_by_sail = {r.sail_number: r for r in registrations}
-
-        # 3. Calcolo del Reference_PET comune per tutta la flotta (barca di riferimento/scratch)
-        reference_polar = self.polar_repo.get_default_polar("SCRATCH-REF")
-        reference_pet, _ = self.wrs_engine.calculate_pet(
-            boat_polar=reference_polar,
-            course=course,
-            start_time=race_start
-        )
-
-        results = []
-
-        # 4. Calcolo WRS per ciascuna barca usando il Reference_PET comune
-        for sail_number, elapsed_seconds in boat_times.items():
-            polar = self.polar_repo.get_polar(sail_number)
-            reg = reg_by_sail.get(sail_number)
-
-            eval_result = self.wrs_engine.evaluate_race_result(
-                sail_number=sail_number,
-                boat_polar=polar,
-                course=course,
-                start_time=race_start,
-                elapsed_time_seconds=elapsed_seconds,
-                reference_pet_seconds=reference_pet
-            )
-
-            if reg:
-                existing_res = self.db.exec(
-                    select(RaceResult).where(
-                        RaceResult.race_id == race.id,
-                        RaceResult.registration_id == reg.id
-                    )
-                ).first()
-
-                res_record = existing_res or RaceResult(race_id=race.id, registration_id=reg.id)
-                res_record.finish_time = race_start + timedelta(seconds=elapsed_seconds)
-                res_record.net_time = timedelta(seconds=elapsed_seconds)
-                res_record.scoring_code = "WRS"
-                res_record.corrected_time = timedelta(seconds=eval_result["corrected_time_seconds"])
-                self.db.add(res_record)
-
-            results.append({
-                "sailNumber": sail_number,
-                "elapsedSeconds": elapsed_seconds,
-                "wrsFactor": eval_result["weather_factor"],
-                "correctedSeconds": eval_result["corrected_time_seconds"],
-                "registration": reg
-            })
-
-        self.db.commit()
-
-        # 5. Ordinamento e posizioni
-        results.sort(key=lambda x: x["correctedSeconds"])
-        winner_time = results[0]["correctedSeconds"] if results else 0
-
-        leaderboard = []
-        for idx, item in enumerate(results):
-            reg = item["registration"]
-            leaderboard.append({
-                "boatId": str(reg.id) if reg else item["sailNumber"],
-                "boatName": reg.hull_number if (reg and reg.hull_number) else f"Barca {item['sailNumber']}",
-                "sailNumber": item["sailNumber"],
-                "skipperName": reg.skipper_name if reg else "Skipper",
-                "clubName": reg.boat_class if reg else "IRC",
-                "elapsedSeconds": item["elapsedSeconds"],
-                "wrsFactor": round(item["wrsFactor"], 4),
-                "correctedSeconds": round(item["correctedSeconds"], 1),
-                "rank": idx + 1,
-                "deltaSeconds": round(item["correctedSeconds"] - winner_time, 1)
-            })
-
-        return leaderboard
+        custom_marks: Optional[List[Any]] = None,
+        start_time: Optional[Any] = None
+    ) -> List[Dict[str, Any]]:
+        finished_boats = [
+            {
+                "boat_id": str(sail),
+                "sail_number": str(sail),
+                "elapsed_seconds": float(elapsed),
+            }
+            for sail, elapsed in boat_times.items()
+        ]
+        return calculate_official_leaderboard(finished_boats)

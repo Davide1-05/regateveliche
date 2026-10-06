@@ -58,6 +58,7 @@ services:
       MAIL_PORT: 2525
       MAIL_USE_TLS: false
     volumes:
+      - ./backend:/app/backend
       - ./uploads:/app/uploads
     depends_on:
       postgres:
