@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next'
 import backgroundImg from '../images/background.png'
 import LanguageSwitcher from '../components/LanguageSwitcher'
 import { usePluginState } from '../config/featureFlags'
-
+//questa pagina è la home page dell'applicazione, che mostra un'immagine di sfondo con un overlay, una sezione hero con titolo e sottotitolo, alcune schede delle funzionalità principali e un footer. La visualizzazione della scheda "Tactical Analysis" dipende dallo stato del plugin "tactical_dashboard".
 function HomePage() {
   const { t } = useTranslation();
   const tacticalDashboardEnabled = usePluginState('tactical_dashboard');
