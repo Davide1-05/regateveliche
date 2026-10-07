@@ -1,5 +1,5 @@
 import { v4 as uuidv4 } from 'uuid'
-
+//questa libreria viene utilizzata per generare identificatori univoci universali (UUID) per le entità del frontend, come regate, registrazioni e membri dell'equipaggio. Gli UUID sono utili per garantire che ogni entità abbia un identificatore unico, evitando conflitti e facilitando la gestione dei dati.
 // UUID helper for frontend type generation
 export const generateUUID = (): string => uuidv4()
 
