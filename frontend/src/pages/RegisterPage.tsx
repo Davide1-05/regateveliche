@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next'
 import axios from 'axios'
 import backgroundImg from '../images/background.png'
 import LanguageSwitcher from '../components/LanguageSwitcher'
-
+// Base URL dell'API, configurabile tramite variabile d'ambiente
 const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://api.sail.local'
 
 // Validazione email standard
