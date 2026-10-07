@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useCallback, useRef, useMemo } from 'react';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-
+//modificghi recenti: aggiunti commenti esplicativi per chiarire il funzionamento della pagina e la configurazione dell'API, oltre a migliorare la leggibilità del codice.
 // ============================================================================
 // TYPES & INTERFACES
 // ============================================================================
