@@ -5,7 +5,7 @@ import backgroundImg from '../images/background.png'
 import type { Regatta } from '../types/regatta'
 import LanguageSwitcher from '../components/LanguageSwitcher'
 import { useTranslation } from 'react-i18next'
-
+// Definizione del tipo per i metodi di pagamento
 type PaymentMethod = 'card' | 'apple_pay' | 'google_pay' | 'cash_on_delivery' | 'free'
 
 export function PaymentPage() {
