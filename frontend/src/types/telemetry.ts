@@ -1,5 +1,5 @@
 // Boat telemetry data for GPS tracking on regatta map
-
+// This interface defines the structure of telemetry data points for boats participating in a regatta.
 export interface TelemetryPoint {
   id: string;
   registrationId: string;
