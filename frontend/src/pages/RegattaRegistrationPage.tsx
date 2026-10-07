@@ -3,7 +3,7 @@ import { useParams, useNavigate } from 'react-router-dom'
 import axios from 'axios'
 import backgroundImg from '../images/background.png'
 import { useTranslation } from 'react-i18next'
-
+//questa pagina è dedicata alla registrazione degli utenti alle regate. Mostra un modulo di registrazione con campi per i dettagli della barca, l'elenco dei membri dell'equipaggio, i contatti di emergenza e l'accettazione delle regole e dei termini. La pagina gestisce lo stato di caricamento durante le richieste API, la validazione dei campi del modulo e la gestione degli errori. Al termine della registrazione, gli utenti vengono reindirizzati alla pagina di pagamento per completare l'iscrizione alla regata.
 const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://api.sail.local'
 
 interface Club {

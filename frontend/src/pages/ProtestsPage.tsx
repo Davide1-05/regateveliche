@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import axios from 'axios';
-//questa pagina è dedicata alle proteste e reclami, sia per i velisti che per la giuria. Mostra lo stato delle proteste, le udienze programmate e le decisioni ufficiali della giuria. Gli utenti possono presentare nuove proteste, mentre gli amministratori possono gestire le decisioni della giuria.
+
 const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://api.sail.local';
 
 interface Protest {
