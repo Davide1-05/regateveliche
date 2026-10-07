@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import axios from 'axios';
-
+//questa pagina gestisce la visualizzazione e la gestione delle proteste per una regata specifica. Gli utenti possono presentare nuove proteste, visualizzare lo stato delle proteste esistenti e, se hanno i permessi appropriati (come gli amministratori o i membri della giuria), aggiornare lo stato delle proteste e registrare le decisioni della giuria.
 const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://api.sail.local';
 
 interface Protest {
