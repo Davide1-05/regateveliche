@@ -4,7 +4,7 @@ import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import axios from 'axios';
 import { useTranslation } from 'react-i18next';
-
+//questa pagina mostra la mappa della regata con le posizioni in tempo reale delle barche, le boe del percorso e la linea di arrivo. Gli utenti possono selezionare una barca per visualizzare i dettagli della sua posizione, velocità e rotta. La simulazione del movimento delle barche è basata su un motore cinematografico che tiene conto della direzione e velocità del vento, nonché delle prestazioni delle barche. Al termine della regata, viene calcolata la classifica finale utilizzando il sistema WRS (World Rating System) e viene mostrata in un modal.
 // ============================================================================
 // TYPES & INTERFACES
 // ============================================================================
