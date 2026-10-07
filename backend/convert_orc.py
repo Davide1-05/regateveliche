@@ -2,7 +2,7 @@ import xml.etree.ElementTree as ET
 import json
 import os
 from pathlib import Path
-
+// questa libreria viene utilizzata per gestire i percorsi dei file e delle directory in modo indipendente dal sistema operativo, semplificando la lettura e la scrittura di file come XML e JSON.
 BASE_DIR = Path(__file__).resolve().parent
 XML_INPUT = BASE_DIR / "Certificati.xml"
 DATA_DIR = BASE_DIR / "data"
