@@ -4,7 +4,7 @@ import backgroundImg from '../images/background.png'
 import { Link, useNavigate } from 'react-router-dom'
 import BuoyMapManager from '../components/BuoyMapManager'
 import { useTranslation } from 'react-i18next'
-
+//questa pagina gestisce la visualizzazione e la gestione delle regate, con funzionalità per filtrare le regate, visualizzare i dettagli, modificare o eliminare le regate (per gli amministratori), e visualizzare la mappa del percorso di gara con le boe posizionate.
 interface Regatta {
   id: string
   name: string
