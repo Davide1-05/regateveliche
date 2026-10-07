@@ -8,7 +8,7 @@ import PluginToggle from '../components/PluginToggle';
 import { usePluginState } from '../config/featureFlags';
 import { useDashboardStats } from '../hooks/useDashboardStats';
 import UserProfileDrawer from '../components/UserProfileDrawer';
-
+//questa pagina è la dashboard principale dell'applicazione, accessibile dopo il login. Mostra statistiche generali, link rapidi e una sezione dedicata alle proteste delle regate completate.
 const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://api.sail.local';
 
 function DashboardPage() {
