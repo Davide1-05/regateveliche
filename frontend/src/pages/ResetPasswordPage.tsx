@@ -3,7 +3,7 @@ import { useSearchParams, useNavigate, Link } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import axios from 'axios'
 import backgroundImg from '../images/background.png'
-
+// Base URL dell'API, configurabile tramite variabile d'ambiente
 const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://api.sail.local'
 
 const isValidPassword = (password: string): boolean => {
