@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next'
 import axios from 'axios'
 import backgroundImg from '../images/background.png'
 import LanguageSwitcher from '../components/LanguageSwitcher'
-
+//questa pagina è la pagina di login dell'applicazione, che permette agli utenti di accedere al proprio account inserendo email e password. Include anche una modale per il recupero della password in caso di smarrimento.
 const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://api.sail.local'
 
 const isValidEmail = (email: string): boolean => {
