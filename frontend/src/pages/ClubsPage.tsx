@@ -3,7 +3,7 @@ import axios from 'axios'
 import backgroundImg from '../images/background.png'
 import { Link } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
-
+//questa pagina è stata creata per la gestione dei club e dei loro membri. Gli utenti con privilegi di amministratore possono creare, modificare ed eliminare club, mentre gli utenti normali possono visualizzare i club e i loro membri.
 interface Club {
   id: string
   name: string
