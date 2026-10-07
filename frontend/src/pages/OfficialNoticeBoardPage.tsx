@@ -3,7 +3,7 @@ import axios from 'axios'
 import { useTranslation } from 'react-i18next'
 import backgroundImg from '../images/background.png'
 import LanguageSwitcher from '../components/LanguageSwitcher'
-
+//questa pagina mostra un elenco di avvisi ufficiali, con la possibilità di filtrare per tipo e priorità, visualizzare i dettagli di ciascun avviso e inviare notifiche tramite WhatsApp o SMS agli utenti.
 interface Notice {
   id: number
   title: string
