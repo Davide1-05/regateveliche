@@ -1,5 +1,5 @@
 """Database connection and session management."""
-
+//questo modulo gestisce la connessione al database e la creazione di sessioni per l'interazione con il database, utilizzando SQLModel e SQLAlchemy per facilitare le operazioni CRUD e garantire la gestione sicura delle risorse del database.
 from sqlmodel import SQLModel, create_engine, Session
 from sqlalchemy.orm import sessionmaker
 from typing import Generator
