@@ -109,3 +109,9 @@ regateveliche/
 ├── docker-compose.yml              # Orchestrazione multi-container (DB, Backend, Frontend)
 ├── .gitignore                      # Regole di esclusione Git
 └── README.md                       # Documentazione del progetto
+👥 Autori & Riconoscimenti
+Davide Petracca — Full-Stack Developer
+
+Armando Pio La Rocca — Full-Stack Developer
+
+Progetto accademico realizzato per la laurea in Informatica presso l'Università degli Studi di Salerno (UNISA), con la supervisione del Prof. Carmine Spagnuolo.
