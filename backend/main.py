@@ -15,6 +15,7 @@ from backend.database import get_db
 from backend.config import get_settings
 from backend.auth import (
     create_access_token,
+    create_refresh_token,
     get_current_user,
     decode_access_token,
     hash_password,
@@ -355,10 +356,7 @@ def register(user_data: UserCreate, db: Session = Depends(get_db)):
         "role": new_user.role,
         "is_verified": new_user.is_verified
     })
-    refresh_token = create_access_token(
-        data={"sub": str(new_user.id), "type": "refresh"},
-        expires_delta=datetime.timedelta(days=7)
-    )
+    refresh_token = create_refresh_token(data={"sub": str(new_user.id)})
 
     return {
         "id": new_user.id,
@@ -381,10 +379,7 @@ def login(user_data: UserCreate, db: Session = Depends(get_db)):
         "role": user.role,
         "is_verified": user.is_verified
     })
-    refresh_token = create_access_token(
-        data={"sub": str(user.id), "type": "refresh"},
-        expires_delta=datetime.timedelta(days=7)
-    )
+    refresh_token = create_refresh_token(data={"sub": str(user.id)})
 
     return {
         "access_token": access_token,
@@ -398,12 +393,23 @@ def login(user_data: UserCreate, db: Session = Depends(get_db)):
 def refresh_access_token(payload: RefreshTokenRequest, db: Session = Depends(get_db)):
     token_data = decode_access_token(payload.refresh_token)
     if not token_data or token_data.get("type") != "refresh" or "sub" not in token_data:
-        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Refresh token non valido o scaduto.")
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED, 
+            detail="Refresh token non valido o scaduto."
+        )
 
     user_id = token_data["sub"]
-    user = db.exec(select(User).where(User.id == uuid.UUID(user_id))).first()
-    if not user or not user.is_active:
-        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Utente non trovato o disattivato.")
+    try:
+        user_uuid = uuid.UUID(str(user_id))
+    except (ValueError, TypeError):
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Token non valido.")
+
+    user = db.exec(select(User).where(User.id == user_uuid)).first()
+    if not user or not getattr(user, "is_active", True):
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED, 
+            detail="Utente non trovato o disattivato."
+        )
 
     new_access_token = create_access_token(data={
         "sub": str(user.id),
@@ -411,9 +417,11 @@ def refresh_access_token(payload: RefreshTokenRequest, db: Session = Depends(get
         "role": user.role,
         "is_verified": user.is_verified
     })
+    new_refresh_token = create_refresh_token(data={"sub": str(user.id)})
 
     return {
         "access_token": new_access_token,
+        "refresh_token": new_refresh_token,
         "token_type": "bearer"
     }
 

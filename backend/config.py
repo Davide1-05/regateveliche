@@ -1,6 +1,5 @@
 from pydantic_settings import BaseSettings
 from functools import lru_cache
-// questa libreria viene utilizzata per creare classi di configurazione basate su variabili d'ambiente, semplificando la gestione delle impostazioni dell'applicazione in modo sicuro e flessibile.
 
 class Settings(BaseSettings):
     """Application settings loaded from environment variables."""

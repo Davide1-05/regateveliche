@@ -90,6 +90,9 @@ function LoginPage() {
       })
 
       localStorage.setItem('access_token', response.data.access_token)
+      if (response.data.refresh_token) {
+        localStorage.setItem('refresh_token', response.data.refresh_token)
+      }
       localStorage.setItem('token_type', response.data.token_type || 'bearer')
       localStorage.setItem('user_role', response.data.role || 'sailor')
       navigate('/dashboard')

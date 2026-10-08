@@ -15,10 +15,7 @@ from backend.models import User
 
 settings = get_settings()
 
-# Password hashing with Argon2
 pwd_context = CryptContext(schemes=["argon2"], deprecated="auto")
-
-# OAuth2 scheme for JWT bearer tokens
 oauth2_scheme = OAuth2PasswordBearer(tokenUrl="auth/login")
 
 
@@ -41,9 +38,8 @@ def hash_password(password: str) -> str:
 # ============================================================================
 
 def create_access_token(data: dict, expires_delta: Optional[timedelta] = None) -> str:
-    """Create a JWT access token."""
+    """Create a short-lived JWT access token."""
     to_encode = data.copy()
-    
     if expires_delta:
         expire = datetime.utcnow() + expires_delta
     else:
@@ -51,35 +47,31 @@ def create_access_token(data: dict, expires_delta: Optional[timedelta] = None) -
             minutes=settings.ACCESS_TOKEN_EXPIRE_MINUTES
         )
     
-    to_encode.update({"exp": expire})
-    encoded_jwt = jwt.encode(to_encode, settings.SECRET_KEY, algorithm=settings.JWT_ALGORITHM)
-    return encoded_jwt
+    # Marcatura esplicita del tipo di token
+    to_encode.update({"exp": expire, "type": "access"})
+    return jwt.encode(to_encode, settings.SECRET_KEY, algorithm=settings.JWT_ALGORITHM)
 
 
 def create_refresh_token(data: dict) -> str:
-    """Create a JWT refresh token with longer expiry."""
+    """Create a long-lived JWT refresh token (7 days)."""
     to_encode = data.copy()
-    expire = datetime.utcnow() + timedelta(days=7)  # 7 days for refresh tokens
+    expire = datetime.utcnow() + timedelta(days=7)
     to_encode.update({"exp": expire, "type": "refresh"})
     return jwt.encode(to_encode, settings.SECRET_KEY, algorithm=settings.JWT_ALGORITHM)
 
 
 def decode_token(token: str) -> Optional[dict]:
-    """Decode and validate a JWT token."""
+    """Decode and validate signature and expiry of a JWT token."""
     try:
-        payload = jwt.decode(
+        return jwt.decode(
             token, 
             settings.SECRET_KEY, 
             algorithms=[settings.JWT_ALGORITHM]
         )
-        return payload
-    except jwt.ExpiredSignatureError:
-        return None
-    except jwt.InvalidTokenError:
+    except (jwt.ExpiredSignatureError, jwt.InvalidTokenError):
         return None
 
 
-# Alias di compatibilità per main.py
 decode_access_token = decode_token
 
 
@@ -89,7 +81,7 @@ def hash_refresh_token(token: str) -> str:
 
 
 # ============================================================================
-# PASSWORD RESET UTILITIES (TEMPORARY TOKEN)
+# PASSWORD RESET UTILITIES
 # ============================================================================
 
 def create_password_reset_token(email: str) -> str:
@@ -119,17 +111,17 @@ def verify_password_reset_token(token: str) -> Optional[str]:
 
 
 # ============================================================================
-# USER VERIFICATION
+# USER VERIFICATION & RBAC
 # ============================================================================
 
 async def get_current_user(
     token: str = Depends(oauth2_scheme),
     db: Session = Depends(get_db)
 ) -> User:
-    """Retrieve the current user from the DB using the JWT access token."""
+    """Retrieve current user. Enforces 'type == access' to prevent refresh token abuse."""
     credentials_exception = HTTPException(
         status_code=status.HTTP_401_UNAUTHORIZED,
-        detail="Could not validate credentials",
+        detail="Credenziali non valide o sessione scaduta",
         headers={"WWW-Authenticate": "Bearer"},
     )
     
@@ -137,12 +129,19 @@ async def get_current_user(
     if payload is None:
         raise credentials_exception
     
+    # Protezione anti-abuso: respinge refresh token usati come access token
+    if payload.get("type") != "access":
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Tipo di token non valido: richiesto Access Token",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+    
     user_id: str = payload.get("sub")
     if user_id is None:
         raise credentials_exception
     
     user = db.exec(select(User).where(User.id == user_id)).first()
-    
     if user is None or not getattr(user, "is_active", True):
         raise credentials_exception
         
@@ -152,25 +151,15 @@ async def get_current_user(
 async def get_current_active_user(
     current_user: User = Depends(get_current_user)
 ) -> User:
-    """Get current active user (not disabled)."""
     if not getattr(current_user, "is_active", True):
-        raise HTTPException(
-            status_code=400, 
-            detail="Inactive user"
-        )
+        raise HTTPException(status_code=400, detail="Utente non attivo")
     return current_user
 
 
-# ============================================================================
-# RBAC ROLE-BASED ACCESS CONTROL (RF08)
-# ============================================================================
-
 def require_role(allowed_roles):
-    """Dependency factory to restrict endpoints to specific roles."""
     if isinstance(allowed_roles, str):
         allowed_roles = [allowed_roles]
     elif isinstance(allowed_roles, list):
-        # Flatten in case of nested lists
         flat_roles = []
         for r in allowed_roles:
             if isinstance(r, list):
@@ -183,13 +172,12 @@ def require_role(allowed_roles):
         if current_user.role not in allowed_roles:
             raise HTTPException(
                 status_code=status.HTTP_403_FORBIDDEN,
-                detail=f"Access denied. Required role: {' or '.join(allowed_roles)}"
+                detail=f"Accesso negato. Ruoli autorizzati: {', '.join(allowed_roles)}"
             )
         return current_user
     return role_checker
 
 
-# Pre-built role checkers for common roles
 require_admin = require_role("admin")
 require_club_manager = require_role(["club_manager", "admin"])
 require_race_official = require_role(["race_official", "admin"])
