@@ -1312,11 +1312,11 @@ const TacticalDashboardPage: React.FC = () => {
                       <th className="p-2">#</th>
                       <th className="p-2">Tempo</th>
                       <th className="p-2">Vento (kn)</th>
-                      <th className="p-2">Dir (°)</th>
-                      <th className="p-2">Fattore Wx</th>
+                      <th className="p-2">TWD (°)</th>
+                      <th className="p-2">Fattore Meteo</th>
                       <th className="p-2">Vel. Barca (kn)</th>
                       <th className="p-2">VMG (kn)</th>
-                      <th className="p-2">PET (s)</th>
+                      <th className="p-2">PET(s)</th>
                     </tr>
                   </thead>
                   <tbody>
