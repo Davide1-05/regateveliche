@@ -4,17 +4,14 @@ import { useTranslation } from 'react-i18next';
 import axios from 'axios';
 import backgroundImg from '../images/background.png';
 import LanguageSwitcher from '../components/LanguageSwitcher';
-import PluginToggle from '../components/PluginToggle';
-import { usePluginState } from '../config/featureFlags';
 import { useDashboardStats } from '../hooks/useDashboardStats';
 import UserProfileDrawer from '../components/UserProfileDrawer';
-//questa pagina è la dashboard principale dell'applicazione, accessibile dopo il login. Mostra statistiche generali, link rapidi e una sezione dedicata alle proteste delle regate completate.
+
 const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://api.sail.local';
 
 function DashboardPage() {
   const { t } = useTranslation();
   const navigate = useNavigate();
-  const tacticalDashboardEnabled = usePluginState('tactical_dashboard');
   const { stats, isLoading, isPollingActive } = useDashboardStats(30000);
 
   // Stato per le regate completate e per il filtro di ricerca interno
@@ -100,14 +97,6 @@ function DashboardPage() {
               
               <LanguageSwitcher />
               
-              {/* 🎛️ PLUGIN TOGGLE: Visibile e utilizzabile SOLO se l'utente è ADMIN */}
-              {isAdmin && (
-                <div className="flex items-center gap-2 pl-4 border-l border-white/20">
-                  <span className="text-xs text-blue-200">{t('plugins.tacticalDashboard')}</span>
-                  <PluginToggle pluginId="tactical_dashboard" showLabel={false} />
-                </div>
-              )}
-
               <div className="flex items-center gap-3 pl-4 border-l border-white/20">
                 <button 
                   onClick={handleLogout}
@@ -236,34 +225,6 @@ function DashboardPage() {
                     <p className="text-sm text-blue-200">{t('dashboard.viewClubsDesc')}</p>
                   </div>
                 </Link>
-              )}
-
-              {tacticalDashboardEnabled ? (
-                <Link to="/tactical-dashboard" className="flex items-center justify-between p-4 bg-cyan-500/10 border border-cyan-400/30 rounded-lg hover:bg-cyan-500/20 transition-colors group">
-                  <div className="flex items-center gap-3">
-                    <span className="text-2xl group-hover:scale-110 transition-transform">📡</span>
-                    <div>
-                      <p className="font-medium text-white">{t('dashboard.tacticalCommand')}</p>
-                      <p className="text-sm text-blue-200">{t('dashboard.realTimeWrsAnalysis')}</p>
-                    </div>
-                  </div>
-                </Link>
-              ) : (
-                <div 
-                  onClick={() => alert(t('plugins.disabledAlertMessage'))}
-                  className="flex items-center justify-between p-4 bg-white/5 border border-white/5 rounded-lg opacity-40 cursor-not-allowed select-none"
-                >
-                  <div className="flex items-center gap-3">
-                    <span className="text-2xl">📡</span>
-                    <div>
-                      <p className="font-medium text-white">{t('dashboard.tacticalCommand')}</p>
-                      <p className="text-sm text-blue-200">{t('dashboard.realTimeWrsAnalysis')}</p>
-                    </div>
-                  </div>
-                  <span className="text-[10px] bg-amber-500/20 text-amber-300 border border-amber-500/30 px-2 py-0.5 rounded font-bold uppercase tracking-wider">
-                    {t('plugins.offStatus')}
-                  </span>
-                </div>
               )}
 
               <Link to="/map" className="flex items-center gap-3 p-4 bg-cyan-500/10 border border-cyan-400/30 rounded-lg hover:bg-cyan-500/20 transition-colors group">
