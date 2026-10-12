@@ -14,9 +14,9 @@ DATABASE_URL = os.getenv("DATABASE_URL", settings.DATABASE_URL)
 # Create engine with connection pooling for performance (QA-01, QA-02)
 engine = create_engine(
     DATABASE_URL,
-    echo=False,  # Set to True for SQL debugging
-    pool_size=10,  # Number of connections to keep open
-    max_overflow=20,  # Additional connections allowed under load
+    echo=False,          # Set to True for SQL debugging
+    pool_size=10,        # Number of connections to keep open
+    max_overflow=20,     # Additional connections allowed under load
     pool_pre_ping=True,  # Verify connections before use
 )
 
@@ -30,16 +30,14 @@ SessionLocal = sessionmaker(
 
 
 def init_db():
-    """Initialize database tables."""
+    """Initialize database tables. Chiamata solo all'avvio dell'applicazione."""
+    import backend.models  # Assicura che tutti i modelli siano caricati nel metadata
     SQLModel.metadata.create_all(engine)
 
 
 def get_db() -> Generator[Session, None, None]:
-    #Try Creating the DB if not already exists
-    init_db()
     """
     Dependency for getting database sessions.
-    
     Yields a new session for each request and ensures proper cleanup.
     """
     session = SessionLocal()

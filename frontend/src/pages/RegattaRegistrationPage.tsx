@@ -3,7 +3,17 @@ import { useParams, useNavigate } from 'react-router-dom'
 import axios from 'axios'
 import backgroundImg from '../images/background.png'
 import { useTranslation } from 'react-i18next'
-//questa pagina è dedicata alla registrazione degli utenti alle regate. Mostra un modulo di registrazione con campi per i dettagli della barca, l'elenco dei membri dell'equipaggio, i contatti di emergenza e l'accettazione delle regole e dei termini. La pagina gestisce lo stato di caricamento durante le richieste API, la validazione dei campi del modulo e la gestione degli errori. Al termine della registrazione, gli utenti vengono reindirizzati alla pagina di pagamento per completare l'iscrizione alla regata.
+import { AnimatedDeleteButton } from '../components/common/AnimatedDeleteButton'
+import { 
+  BoatIcon, 
+  ClubIcon, 
+  UsersIcon, 
+  FileTextIcon, 
+  AlertTriangleIcon, 
+  PlusIcon, 
+  PhoneIcon 
+} from '../components/common/DashboardIcons'
+
 const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://api.sail.local'
 
 interface Club {
@@ -321,7 +331,7 @@ export function RegattaRegistrationPage() {
           <p className="text-red-300 mb-4">{error || t('registrationPage.regattaNotFound')}</p>
           <button
             onClick={() => navigate('/regattas')}
-            className="px-4 py-2 bg-cyan-500 hover:bg-cyan-600 text-white rounded-lg text-sm font-medium transition-colors"
+            className="px-4 py-2 bg-cyan-500 hover:bg-cyan-600 text-white rounded-lg text-sm font-medium transition-colors cursor-pointer"
           >
             ← {t('common.back')} {t('regattasPage.title')}
           </button>
@@ -345,15 +355,17 @@ export function RegattaRegistrationPage() {
         <header className="mb-8 flex justify-between items-start">
           <div>
             <h1 className="text-3xl font-bold text-white flex items-center gap-3">
-              📝 {t('registrationPage.registrationFor')}: {regatta.name}
+              <FileTextIcon className="w-8 h-8 text-cyan-300" />
+              <span>{t('registrationPage.registrationFor')}: {regatta.name}</span>
             </h1>
             <p className="text-blue-200 mt-2 flex flex-wrap items-center gap-2 text-sm md:text-base">
               <span className="font-semibold px-2.5 py-0.5 bg-white/10 rounded border border-white/15 text-cyan-200">
                 {regatta.scoring_class || 'ORC'}
               </span>
               <span>•</span>
-              <span className="text-cyan-300 font-medium flex items-center gap-1">
-                🏢 {organizingClubName}
+              <span className="text-cyan-300 font-medium flex items-center gap-1.5">
+                <ClubIcon className="w-4 h-4 text-cyan-400 shrink-0" />
+                <span>{organizingClubName}</span>
               </span>
               <span>•</span>
               <span>
@@ -372,7 +384,7 @@ export function RegattaRegistrationPage() {
           <button
             type="button"
             onClick={() => navigate('/regattas')}
-            className="px-4 py-2 bg-white/10 border border-white/20 rounded-lg text-sm text-white hover:bg-white/15 transition-colors"
+            className="px-4 py-2 bg-white/10 border border-white/20 rounded-lg text-sm text-white hover:bg-white/15 transition-colors cursor-pointer"
           >
             ← {t('common.back')} {t('regattasPage.title')}
           </button>
@@ -381,7 +393,10 @@ export function RegattaRegistrationPage() {
         <form onSubmit={handleSubmit} className="space-y-6">
           {/* Section 1: Boat Details */}
           <section className="bg-white/10 backdrop-blur-sm rounded-xl shadow-sm border border-white/20 p-6">
-            <h2 className="text-xl font-semibold text-white mb-4">⛵ {t('registrationPage.boatInformation')}</h2>
+            <h2 className="text-xl font-semibold text-white mb-4 flex items-center gap-2.5">
+              <BoatIcon className="w-5 h-5 text-cyan-300" />
+              <span>{t('registrationPage.boatInformation')}</span>
+            </h2>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div>
                 <label className="block text-sm text-blue-200 mb-1">{t('registrationPage.boatName')} *</label>
@@ -452,7 +467,10 @@ export function RegattaRegistrationPage() {
           {/* Section 2: Crew Roster */}
           <section className="bg-white/10 backdrop-blur-sm rounded-xl shadow-sm border border-white/20 p-6">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-4">
-              <h2 className="text-xl font-semibold text-white">👥 {t('registrationPage.crewMembers')} *</h2>
+              <h2 className="text-xl font-semibold text-white flex items-center gap-2.5">
+                <UsersIcon className="w-5 h-5 text-cyan-300" />
+                <span>{t('registrationPage.crewMembers')} *</span>
+              </h2>
               
               <div className="flex flex-wrap gap-1.5 text-[11px]">
                 <span className={`px-2 py-0.5 rounded border ${
@@ -478,8 +496,9 @@ export function RegattaRegistrationPage() {
             </div>
 
             {formErrors.crew && (
-              <p className="mb-3 text-xs text-red-300 bg-red-500/10 border border-red-500/30 p-2.5 rounded-lg">
-                ⚠️ {formErrors.crew}
+              <p className="mb-3 text-xs text-red-300 bg-red-500/10 border border-red-500/30 p-2.5 rounded-lg flex items-center gap-2">
+                <AlertTriangleIcon className="w-4 h-4 text-red-400 shrink-0" />
+                <span>{formErrors.crew}</span>
               </p>
             )}
 
@@ -498,13 +517,12 @@ export function RegattaRegistrationPage() {
                       </span>
                       <p className="text-xs text-blue-200/70 mt-0.5">{member.email}</p>
                     </div>
-                    <button
-                      type="button"
+
+                    <AnimatedDeleteButton
+                      size="sm"
                       onClick={() => removeCrewMember(index)}
-                      className="px-2.5 py-1 bg-red-500/20 border border-red-400/30 text-red-300 hover:bg-red-500/30 rounded text-xs transition-colors"
-                    >
-                      {t('registrationPage.remove')}
-                    </button>
+                      title={t('registrationPage.remove', 'Rimuovi membro')}
+                    />
                   </div>
                 ))}
               </div>
@@ -564,15 +582,19 @@ export function RegattaRegistrationPage() {
             <button
               type="button"
               onClick={addCrewMember}
-              className="mt-3 px-4 py-2 bg-cyan-500/20 border border-cyan-400/30 text-cyan-300 hover:bg-cyan-500/30 rounded-lg text-xs font-semibold transition-colors flex items-center gap-1.5"
+              className="mt-3 px-4 py-2 bg-cyan-500/20 border border-cyan-400/30 text-cyan-300 hover:bg-cyan-500/30 rounded-lg text-xs font-semibold transition-colors flex items-center gap-1.5 cursor-pointer"
             >
-              + {t('registrationPage.addCrewMember')}
+              <PlusIcon className="w-4 h-4" />
+              <span>{t('registrationPage.addCrewMember')}</span>
             </button>
           </section>
 
           {/* Section 3: Emergency Contact */}
           <section className="bg-white/10 backdrop-blur-sm rounded-xl shadow-sm border border-white/20 p-6">
-            <h2 className="text-xl font-semibold text-white mb-4">🚨 {t('registrationPage.emergencyContact')}</h2>
+            <h2 className="text-xl font-semibold text-white mb-4 flex items-center gap-2.5">
+              <PhoneIcon className="w-5 h-5 text-rose-400" />
+              <span>{t('registrationPage.emergencyContact')}</span>
+            </h2>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div>
                 <label className="block text-sm text-blue-200 mb-1">{t('registrationPage.shoreContactPerson')} *</label>
@@ -602,7 +624,10 @@ export function RegattaRegistrationPage() {
 
           {/* Section 4: Notice & Consent */}
           <section className="bg-white/10 backdrop-blur-sm rounded-xl shadow-sm border border-white/20 p-6">
-            <h2 className="text-xl font-semibold text-white mb-4">📝 {t('registrationPage.rulesLiability')}</h2>
+            <h2 className="text-xl font-semibold text-white mb-4 flex items-center gap-2.5">
+              <FileTextIcon className="w-5 h-5 text-cyan-300" />
+              <span>{t('registrationPage.rulesLiability')}</span>
+            </h2>
             <label className="flex items-start gap-3 cursor-pointer">
               <input
                 type="checkbox"
@@ -622,14 +647,14 @@ export function RegattaRegistrationPage() {
             <button
               type="button"
               onClick={() => navigate('/regattas')}
-              className="px-5 py-2 bg-white/10 border border-white/20 text-blue-100 hover:bg-white/20 rounded-lg text-sm transition-colors"
+              className="px-5 py-2 bg-white/10 border border-white/20 text-blue-100 hover:bg-white/20 rounded-lg text-sm transition-colors cursor-pointer"
             >
               {t('common.cancel')}
             </button>
             <button
               type="submit"
               disabled={submitting}
-              className="px-6 py-2 bg-cyan-500 hover:bg-cyan-600 text-white rounded-lg text-sm font-medium transition-colors shadow-sm disabled:opacity-50"
+              className="px-6 py-2 bg-cyan-500 hover:bg-cyan-600 text-white rounded-lg text-sm font-medium transition-colors shadow-sm disabled:opacity-50 cursor-pointer"
             >
               {submitting ? t('registrationPage.processing', 'Elaborazione...') : t('registrationPage.proceedToPayment', 'Procedi al Pagamento')}
             </button>

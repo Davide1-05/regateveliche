@@ -3,7 +3,15 @@ import axios from 'axios'
 import backgroundImg from '../images/background.png'
 import { Link } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
-//questa pagina è stata creata per la gestione dei club e dei loro membri. Gli utenti con privilegi di amministratore possono creare, modificare ed eliminare club, mentre gli utenti normali possono visualizzare i club e i loro membri.
+import { AnimatedDeleteButton } from '../components/common/AnimatedDeleteButton'
+import { 
+  ClubIcon, 
+  PhoneIcon, 
+  MapPinIcon, 
+  FlagIcon, 
+  UsersIcon 
+} from '../components/common/DashboardIcons'
+
 interface Club {
   id: string
   name: string
@@ -238,7 +246,7 @@ export function ClubsPage() {
     <div className="min-h-screen py-8">
       {/* Background overlay */}
       <div
-        className="fixed inset-0 bg-cover bg-center bg-no-repeat"
+        className="fixed inset-0 bg-cover bg-center bg-no-repeat -z-10"
         style={{ backgroundImage: `url(${backgroundImg})` }}
       >
         <div className="absolute inset-0 bg-gradient-to-br from-blue-900/92 via-blue-800/88 to-cyan-700/85"></div>
@@ -251,7 +259,10 @@ export function ClubsPage() {
           <div className="flex justify-between items-start">
             <div>
               <h1 className="text-3xl font-bold text-white flex items-center gap-3">
-                🏛️ {t('clubsPage.title')}
+                <span className="text-cyan-300">
+                  <ClubIcon className="w-7 h-7" />
+                </span>
+                <span>{t('clubsPage.title')}</span>
               </h1>
               <p className="text-blue-200 mt-2">{t('clubsPage.manageClubsAndMemberships')}</p>
             </div>
@@ -303,7 +314,7 @@ export function ClubsPage() {
             {isAdmin && (
               <button
                 onClick={handleOpenCreate}
-                className="ml-auto px-4 py-1.5 bg-cyan-500 hover:bg-cyan-600 text-white rounded-lg text-sm font-medium transition-colors"
+                className="ml-auto px-4 py-1.5 bg-cyan-500 hover:bg-cyan-600 text-white rounded-lg text-sm font-medium transition-colors cursor-pointer"
               >
                 {t('clubsPage.newClub')}
               </button>
@@ -314,8 +325,8 @@ export function ClubsPage() {
         {/* Club List */}
         <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-6">
           {filteredClubs.length === 0 ? (
-            <div className="md:col-span-2 lg:col-span-3 bg-white/10 backdrop-blur-sm rounded-xl shadow-sm border border-white/20 p-12 text-center">
-              <span className="text-4xl mb-4 block">🏛️</span>
+            <div className="md:col-span-2 lg:col-span-3 bg-white/10 backdrop-blur-sm rounded-xl shadow-sm border border-white/20 p-12 text-center flex flex-col items-center justify-center">
+              <ClubIcon className="w-12 h-12 text-slate-400 mb-4 stroke-[1.5]" />
               <p className="text-blue-200">{searchQuery ? t('clubsPage.noMatchSearch') : t('clubsPage.noClubsFound')}</p>
             </div>
           ) : (
@@ -332,31 +343,50 @@ export function ClubsPage() {
                   <p className="text-sm text-blue-300 mb-4">{club.email}</p>
 
                   <div className="space-y-2 text-sm text-blue-200 mb-4">
-                    {club.phone && <p>📞 {club.phone}</p>}
-                    {(club.city || club.country) && (
-                      <p>
-                        📍 {club.city}{club.postal_code ? `, ${club.postal_code}` : ''}
-                        {club.country ? ` (${club.country})` : ''}
+                    {club.phone && (
+                      <p className="flex items-center gap-2">
+                        <PhoneIcon className="w-3.5 h-3.5 text-blue-300 shrink-0" />
+                        <span>{club.phone}</span>
                       </p>
                     )}
-                    {club.federation_code && <p>🏳️ Federation: {club.federation_code}</p>}
+                    {(club.city || club.country) && (
+                      <p className="flex items-center gap-2">
+                        <MapPinIcon className="w-3.5 h-3.5 text-blue-300 shrink-0" />
+                        <span>
+                          {club.city}{club.postal_code ? `, ${club.postal_code}` : ''}
+                          {club.country ? ` (${club.country})` : ''}
+                        </span>
+                      </p>
+                    )}
+                    {club.federation_code && (
+                      <p className="flex items-center gap-2">
+                        <FlagIcon className="w-3.5 h-3.5 text-blue-300 shrink-0" />
+                        <span>Federation: {club.federation_code}</span>
+                      </p>
+                    )}
                   </div>
                 </div>
 
-                <div className="flex gap-2 pt-3 border-t border-white/10">
-                  <button onClick={() => fetchClubMembers(club.id)} className="flex-1 px-3 py-1.5 bg-cyan-500/20 border border-cyan-400/30 text-cyan-300 rounded-lg text-sm hover:bg-cyan-500/30 transition-colors">
-                    {t('clubsPage.members')}
+                <div className="flex gap-2 items-center pt-3 border-t border-white/10">
+                  <button 
+                    onClick={() => fetchClubMembers(club.id)} 
+                    className="flex-1 px-3 py-1.5 bg-cyan-500/20 border border-cyan-400/30 text-cyan-300 rounded-lg text-sm hover:bg-cyan-500/30 transition-colors cursor-pointer flex items-center justify-center gap-1.5"
+                  >
+                    <UsersIcon className="w-3.5 h-3.5" />
+                    <span>{t('clubsPage.members')}</span>
                   </button>
 
                   {/* MODIFICA ED ELIMINA SOLO PER ADMIN */}
                   {isAdmin && (
                     <>
-                      <button onClick={() => openEdit(club)} className="px-3 py-1.5 bg-blue-500/20 border border-blue-400/30 text-blue-300 rounded-lg text-sm hover:bg-blue-500/30 transition-colors">
+                      <button onClick={() => openEdit(club)} className="px-3 py-1.5 bg-blue-500/20 border border-blue-400/30 text-blue-300 rounded-lg text-sm hover:bg-blue-500/30 transition-colors cursor-pointer">
                         {t('clubsPage.edit')}
                       </button>
-                      <button onClick={() => handleDelete(club.id)} className="px-3 py-1.5 bg-red-500/20 border border-red-400/30 text-red-300 rounded-lg text-sm hover:bg-red-500/30 transition-colors">
-                        {t('clubsPage.delete')}
-                      </button>
+                      <AnimatedDeleteButton
+                        size="sm"
+                        onClick={() => handleDelete(club.id)}
+                        title={t('clubsPage.delete', 'Elimina')}
+                      />
                     </>
                   )}
                 </div>
@@ -369,10 +399,13 @@ export function ClubsPage() {
         {selectedClubId && (
           <div className="mt-8 bg-white/10 backdrop-blur-sm rounded-xl shadow-sm border border-white/20 p-6">
             <div className="flex justify-between items-center mb-4">
-              <h3 className="text-lg font-semibold text-white">{t('clubsPage.clubMembers')}</h3>
+              <h3 className="text-lg font-semibold text-white flex items-center gap-2">
+                <UsersIcon className="w-5 h-5 text-cyan-300" />
+                <span>{t('clubsPage.clubMembers')}</span>
+              </h3>
               <button 
                 onClick={() => setSelectedClubId(null)}
-                className="text-xs text-blue-200 hover:text-white px-2.5 py-1 bg-white/10 rounded transition-colors"
+                className="text-xs text-blue-200 hover:text-white px-2.5 py-1 bg-white/10 rounded transition-colors cursor-pointer"
               >
                 ✕ {t('common.close', 'Chiudi')}
               </button>
@@ -432,8 +465,8 @@ export function ClubsPage() {
               </select>
 
               <div className="flex gap-3 pt-3">
-                <button type="button" onClick={handleCloseCreate} className="flex-1 px-4 py-2 bg-slate-700 text-white rounded-lg hover:bg-slate-600 transition-colors text-sm">{t('common.cancel')}</button>
-                <button type="submit" className="flex-1 px-4 py-2 bg-cyan-500 hover:bg-cyan-600 text-white rounded-lg text-sm font-medium transition-colors">{t('clubsPage.create')}</button>
+                <button type="button" onClick={handleCloseCreate} className="flex-1 px-4 py-2 bg-slate-700 text-white rounded-lg hover:bg-slate-600 transition-colors text-sm cursor-pointer">{t('common.cancel')}</button>
+                <button type="submit" className="flex-1 px-4 py-2 bg-cyan-500 hover:bg-cyan-600 text-white rounded-lg text-sm font-medium transition-colors cursor-pointer">{t('clubsPage.create')}</button>
               </div>
             </form>
           </div>
@@ -477,8 +510,8 @@ export function ClubsPage() {
               </select>
 
               <div className="flex gap-3 pt-3">
-                <button type="button" onClick={handleCloseEdit} className="flex-1 px-4 py-2 bg-slate-700 text-white rounded-lg hover:bg-slate-600 transition-colors text-sm">{t('common.cancel')}</button>
-                <button type="submit" className="flex-1 px-4 py-2 bg-cyan-500 hover:bg-cyan-600 text-white rounded-lg text-sm font-medium transition-colors">{t('clubsPage.saveChanges')}</button>
+                <button type="button" onClick={handleCloseEdit} className="flex-1 px-4 py-2 bg-slate-700 text-white rounded-lg hover:bg-slate-600 transition-colors text-sm cursor-pointer">{t('common.cancel')}</button>
+                <button type="submit" className="flex-1 px-4 py-2 bg-cyan-500 hover:bg-cyan-600 text-white rounded-lg text-sm font-medium transition-colors cursor-pointer">{t('clubsPage.saveChanges')}</button>
               </div>
             </form>
           </div>

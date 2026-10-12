@@ -5,7 +5,7 @@ from typing import Optional, List
 import uuid
 import hashlib
 from sqlmodel import SQLModel, Field, Relationship
-from sqlalchemy import Column, String, DateTime, func
+from sqlalchemy import Column, String, DateTime, func, UniqueConstraint
 
 
 # ============================================================================
@@ -669,3 +669,60 @@ class FeatureFlag(SQLModel, table=True):
         default_factory=datetime.utcnow,
         sa_column=Column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
     )
+
+
+# ============================================================================
+# FINISH RECORDING WITH PHOTOS (arrivi registrati dal giudice)
+# ============================================================================
+
+class FinishPhoto(SQLModel, table=True):
+    """Foto di un arrivo scattata dal giudice, con l'istante di scatto.
+
+    Il file è salvato in una cartella NON pubblica; qui c'è solo il nome del file
+    (generato dal server) e l'impronta SHA-256 dell'originale.
+    """
+
+    __tablename__ = "finish_photos"
+
+    id: uuid.UUID = Field(default_factory=uuid.uuid4, primary_key=True, index=True)
+    race_id: uuid.UUID = Field(foreign_key="races.id", index=True)
+    uploaded_by: uuid.UUID = Field(foreign_key="users.id", index=True)
+
+    file_name: str = Field(max_length=100)
+    content_type: str = Field(max_length=30)
+    size_bytes: int
+    sha256: str = Field(max_length=64, index=True)
+
+    # Istante dello scatto in UTC, già corretto con lo scarto dell'orologio
+    captured_at: datetime = Field(index=True)
+    # Come lo ha dichiarato il telefono e lo scarto stimato rispetto al server (ms)
+    clock_offset_ms: Optional[int] = None
+    note: Optional[str] = Field(default=None, max_length=500)
+
+    created_at: datetime = Field(default_factory=datetime.utcnow)
+
+
+class FinishEntry(SQLModel, table=True):
+    """Arrivo di una barca in una prova: ordine, orario ed eventuale foto."""
+
+    __tablename__ = "finish_entries"
+    __table_args__ = (
+        UniqueConstraint("race_id", "registration_id", name="uq_finish_race_registration"),
+    )
+
+    id: uuid.UUID = Field(default_factory=uuid.uuid4, primary_key=True, index=True)
+    race_id: uuid.UUID = Field(foreign_key="races.id", index=True)
+    registration_id: uuid.UUID = Field(foreign_key="registrations.id", index=True)
+    photo_id: Optional[uuid.UUID] = Field(
+        default=None, foreign_key="finish_photos.id", index=True
+    )
+
+    # finished, DNF, DNS, OCS, DSQ
+    status: str = Field(default="finished", max_length=10)
+    finish_time: Optional[datetime] = None
+    finish_order: Optional[int] = Field(default=None, index=True)
+    note: Optional[str] = Field(default=None, max_length=500)
+
+    created_by: uuid.UUID = Field(foreign_key="users.id")
+    created_at: datetime = Field(default_factory=datetime.utcnow)
+    updated_at: datetime = Field(default_factory=datetime.utcnow)

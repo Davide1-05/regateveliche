@@ -5,7 +5,19 @@ import backgroundImg from '../images/background.png'
 import type { Regatta } from '../types/regatta'
 import LanguageSwitcher from '../components/LanguageSwitcher'
 import { useTranslation } from 'react-i18next'
-// Definizione del tipo per i metodi di pagamento
+import { 
+  BoatIcon, 
+  CalendarIcon, 
+  CreditCardIcon, 
+  AppleIcon, 
+  GoogleIcon, 
+  CashIcon, 
+  LockIcon, 
+  ShieldCheckIcon, 
+  CheckIcon, 
+  AlertCircleIcon 
+} from '../components/common/DashboardIcons'
+
 type PaymentMethod = 'card' | 'apple_pay' | 'google_pay' | 'cash_on_delivery' | 'free'
 
 export function PaymentPage() {
@@ -20,10 +32,8 @@ export function PaymentPage() {
   const [error, setError] = useState<string | null>(null)
   const [paymentSuccess, setPaymentSuccess] = useState(false)
 
-  // Metodo di pagamento selezionato (default 'card')
   const [selectedMethod, setSelectedMethod] = useState<PaymentMethod>('card')
 
-  // Campi della carta
   const [cardData, setCardData] = useState({
     number: '',
     expiry: '',
@@ -89,14 +99,13 @@ export function PaymentPage() {
       const client_secret = `pi_${Date.now()}_secret_${Math.random().toString(36).slice(2, 8)}`
       const fee = pendingRegData?.registration_fee ?? regatta?.entry_fee ?? 0
 
-      // Inviamo al backend il pagamento INSIEME ai dati della registrazione sospesa
       const response = await axios.post(
         `${import.meta.env.VITE_API_URL || 'http://api.sail.local'}/payments`,
         {
           amount: fee,
           payment_method: methodToUse,
           client_secret,
-          registration_data: pendingRegData // 👈 Qui avviene la registrazione effettiva sul DB!
+          registration_data: pendingRegData
         },
         {
           headers: {
@@ -107,7 +116,7 @@ export function PaymentPage() {
       )
 
       if (response.data.status === 'success') {
-        sessionStorage.removeItem('pending_registration') // Pulizia della sessione
+        sessionStorage.removeItem('pending_registration')
         setPaymentSuccess(true)
       } else {
         setError(t('paymentPage.paymentFailed'))
@@ -148,8 +157,8 @@ export function PaymentPage() {
           <div className="absolute inset-0 bg-gradient-to-br from-blue-900/92 via-blue-800/88 to-cyan-700/85"></div>
         </div>
         <div className="relative z-10 bg-white/10 backdrop-blur-md rounded-2xl shadow-xl border border-white/20 p-8 max-w-md w-full text-center">
-          <div className="w-20 h-20 bg-green-500/20 border border-green-400/30 rounded-full flex items-center justify-center mx-auto mb-6">
-            <span className="text-4xl text-green-300">✓</span>
+          <div className="w-20 h-20 bg-emerald-500/20 border border-emerald-400/30 rounded-full flex items-center justify-center mx-auto mb-6 text-emerald-300">
+            <CheckIcon className="w-10 h-10" />
           </div>
           <h2 className="text-2xl font-bold text-white mb-2">
             {selectedMethod === 'cash_on_delivery' || fee === 0 ? t('paymentPage.registrationComplete') : t('paymentPage.paymentSuccess')}
@@ -164,7 +173,7 @@ export function PaymentPage() {
           </p>
           <button
             onClick={() => navigate('/dashboard')}
-            className="w-full px-6 py-3 bg-gradient-to-r from-cyan-400 to-blue-400 text-blue-900 rounded-xl hover:from-cyan-300 hover:to-blue-300 transition-all font-bold shadow-md"
+            className="w-full px-6 py-3 bg-gradient-to-r from-cyan-400 to-blue-400 text-blue-900 rounded-xl hover:from-cyan-300 hover:to-blue-300 transition-all font-bold shadow-md cursor-pointer"
           >
             {t('paymentPage.goToDashboard')}
           </button>
@@ -185,9 +194,9 @@ export function PaymentPage() {
           <div className="flex justify-between items-center mb-4">
             <button
               onClick={() => navigate(-1)}
-              className="text-cyan-300 hover:text-cyan-200 flex items-center gap-2 transition-colors text-sm font-medium"
+              className="text-cyan-300 hover:text-cyan-200 flex items-center gap-2 transition-colors text-sm font-medium cursor-pointer"
             >
-              {t('paymentPage.backToRegistration')}
+              ← {t('paymentPage.backToRegistration')}
             </button>
             <LanguageSwitcher />
           </div>
@@ -197,18 +206,25 @@ export function PaymentPage() {
               <span className="text-xs font-semibold text-cyan-300 uppercase tracking-widest block mb-1">{t('paymentPage.confirmParticipation')}</span>
               <h1 className="text-2xl font-bold text-white">{regatta?.name || t('paymentPage.defaultRegattaName')}</h1>
             </div>
-            <div className="flex items-center gap-4 text-xs font-medium text-blue-200 bg-white/5 px-4 py-2 rounded-xl border border-white/10">
-              <span>📅 {regatta?.start_date ? new Date(regatta.start_date).toLocaleDateString('it-IT') : 'Data da definire'}</span>
+            <div className="flex items-center gap-3 text-xs font-medium text-blue-200 bg-white/5 px-4 py-2 rounded-xl border border-white/10">
+              <span className="flex items-center gap-1.5">
+                <CalendarIcon className="w-3.5 h-3.5 text-blue-300 shrink-0" />
+                <span>{regatta?.start_date ? new Date(regatta.start_date).toLocaleDateString('it-IT') : 'Data da definire'}</span>
+              </span>
               <span>•</span>
-              <span>⛵ {regatta?.scoring_class || 'ORC'}</span>
+              <span className="flex items-center gap-1.5">
+                <BoatIcon className="w-3.5 h-3.5 text-cyan-300 shrink-0" />
+                <span>{regatta?.scoring_class || 'ORC'}</span>
+              </span>
             </div>
           </div>
         </header>
 
         {/* Error Message */}
         {error && (
-          <div className="mb-6 p-4 bg-red-500/20 border border-red-400/30 rounded-xl text-red-300 text-sm flex items-center gap-2">
-            <span>✗</span> {error}
+          <div className="mb-6 p-4 bg-red-500/20 border border-red-400/30 rounded-xl text-red-300 text-sm flex items-center gap-2.5">
+            <AlertCircleIcon className="w-4 h-4 text-red-300 shrink-0" />
+            <span>{error}</span>
           </div>
         )}
 
@@ -242,8 +258,9 @@ export function PaymentPage() {
                 </div>
               </div>
 
-              <p className="text-xs text-blue-300 italic">
-                {t('paymentPage.securePaymentInfo')}
+              <p className="text-xs text-blue-300 italic flex items-center gap-1.5">
+                <LockIcon className="w-3.5 h-3.5 text-cyan-300 shrink-0" />
+                <span>{t('paymentPage.securePaymentInfo')}</span>
               </p>
             </div>
           </div>
@@ -252,8 +269,8 @@ export function PaymentPage() {
           <div className="md:col-span-2 space-y-6">
             {fee === 0 ? (
               <div className="bg-white/10 backdrop-blur-md rounded-2xl shadow-lg border border-cyan-400/30 p-8 text-center space-y-4">
-                <div className="w-16 h-16 bg-cyan-500/20 border border-cyan-400/30 rounded-full flex items-center justify-center mx-auto text-2xl">
-                  ⛵
+                <div className="w-16 h-16 bg-cyan-500/20 border border-cyan-400/30 rounded-full flex items-center justify-center mx-auto text-cyan-300">
+                  <BoatIcon className="w-8 h-8" />
                 </div>
                 <h3 className="text-xl font-bold text-white">{t('paymentPage.freeRegistrationTitle')}</h3>
                 <p className="text-blue-200 text-sm max-w-md mx-auto">
@@ -262,7 +279,7 @@ export function PaymentPage() {
                 <button
                   onClick={() => handlePayment('free')}
                   disabled={processingPayment}
-                  className="w-full max-w-sm px-6 py-3.5 bg-gradient-to-r from-cyan-400 to-blue-400 text-blue-900 rounded-xl hover:from-cyan-300 hover:to-blue-300 transition-all font-bold shadow-md disabled:opacity-50"
+                  className="w-full max-w-sm px-6 py-3.5 bg-gradient-to-r from-cyan-400 to-blue-400 text-blue-900 rounded-xl hover:from-cyan-300 hover:to-blue-300 transition-all font-bold shadow-md disabled:opacity-50 cursor-pointer"
                 >
                   {processingPayment ? t('paymentPage.processing') : t('paymentPage.confirmFreeRegistration')}
                 </button>
@@ -275,49 +292,53 @@ export function PaymentPage() {
                   <button
                     type="button"
                     onClick={() => setSelectedMethod('card')}
-                    className={`py-3 px-3 rounded-xl border text-xs sm:text-sm font-semibold transition-all flex flex-col items-center justify-center gap-1.5 ${
+                    className={`py-3 px-3 rounded-xl border text-xs sm:text-sm font-semibold transition-all flex flex-col items-center justify-center gap-2 cursor-pointer ${
                       selectedMethod === 'card'
                         ? 'bg-cyan-500/20 border-cyan-400 text-cyan-300 shadow-md'
                         : 'bg-white/5 border-white/10 text-blue-200 hover:bg-white/10'
                     }`}
                   >
-                    <span className="text-lg">💳</span> {t('paymentPage.cardButtonLabel')}
+                    <CreditCardIcon className="w-5 h-5 text-current" />
+                    <span>{t('paymentPage.cardButtonLabel')}</span>
                   </button>
 
                   <button
                     type="button"
                     onClick={() => setSelectedMethod('apple_pay')}
-                    className={`py-3 px-3 rounded-xl border text-xs sm:text-sm font-semibold transition-all flex flex-col items-center justify-center gap-1.5 ${
+                    className={`py-3 px-3 rounded-xl border text-xs sm:text-sm font-semibold transition-all flex flex-col items-center justify-center gap-2 cursor-pointer ${
                       selectedMethod === 'apple_pay'
                         ? 'bg-cyan-500/20 border-cyan-400 text-cyan-300 shadow-md'
                         : 'bg-white/5 border-white/10 text-blue-200 hover:bg-white/10'
                     }`}
                   >
-                    <span className="text-lg"></span> Apple Pay
+                    <AppleIcon className="w-5 h-5 text-current" />
+                    <span>Apple Pay</span>
                   </button>
 
                   <button
                     type="button"
                     onClick={() => setSelectedMethod('google_pay')}
-                    className={`py-3 px-3 rounded-xl border text-xs sm:text-sm font-semibold transition-all flex flex-col items-center justify-center gap-1.5 ${
+                    className={`py-3 px-3 rounded-xl border text-xs sm:text-sm font-semibold transition-all flex flex-col items-center justify-center gap-2 cursor-pointer ${
                       selectedMethod === 'google_pay'
                         ? 'bg-cyan-500/20 border-cyan-400 text-cyan-300 shadow-md'
                         : 'bg-white/5 border-white/10 text-blue-200 hover:bg-white/10'
                     }`}
                   >
-                    <span className="text-lg">🌐</span> Google Pay
+                    <GoogleIcon className="w-5 h-5 text-current" />
+                    <span>Google Pay</span>
                   </button>
 
                   <button
                     type="button"
                     onClick={() => setSelectedMethod('cash_on_delivery')}
-                    className={`py-3 px-3 rounded-xl border text-xs sm:text-sm font-semibold transition-all flex flex-col items-center justify-center gap-1.5 ${
+                    className={`py-3 px-3 rounded-xl border text-xs sm:text-sm font-semibold transition-all flex flex-col items-center justify-center gap-2 cursor-pointer ${
                       selectedMethod === 'cash_on_delivery'
                         ? 'bg-cyan-500/20 border-cyan-400 text-cyan-300 shadow-md'
                         : 'bg-white/5 border-white/10 text-blue-200 hover:bg-white/10'
                     }`}
                   >
-                    <span className="text-lg">💶</span> {t('paymentPage.cashOnDeliveryLabel')}
+                    <CashIcon className="w-5 h-5 text-current" />
+                    <span>{t('paymentPage.cashOnDeliveryLabel')}</span>
                   </button>
                 </div>
 
@@ -375,7 +396,7 @@ export function PaymentPage() {
                     <button
                       onClick={() => handlePayment('card')}
                       disabled={processingPayment}
-                      className="w-full mt-4 px-6 py-3.5 bg-gradient-to-r from-cyan-400 to-blue-400 text-blue-900 rounded-xl hover:from-cyan-300 hover:to-blue-300 transition-all font-bold shadow-md disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
+                      className="w-full mt-4 px-6 py-3.5 bg-gradient-to-r from-cyan-400 to-blue-400 text-blue-900 rounded-xl hover:from-cyan-300 hover:to-blue-300 transition-all font-bold shadow-md disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2 cursor-pointer"
                     >
                       {processingPayment ? (
                         <>
@@ -391,8 +412,8 @@ export function PaymentPage() {
 
                 {selectedMethod === 'apple_pay' && (
                   <div className="py-6 text-center space-y-4">
-                    <div className="w-16 h-16 bg-white/5 border border-white/10 rounded-xl flex items-center justify-center mx-auto text-3xl text-white">
-                      
+                    <div className="w-16 h-16 bg-white/5 border border-white/10 rounded-xl flex items-center justify-center mx-auto text-white">
+                      <AppleIcon className="w-8 h-8" />
                     </div>
                     <h3 className="text-lg font-bold text-white">Apple Pay</h3>
                     <p className="text-blue-200 text-sm max-w-xs mx-auto">
@@ -401,7 +422,7 @@ export function PaymentPage() {
                     <button
                       onClick={() => handlePayment('apple_pay')}
                       disabled={processingPayment}
-                      className="w-full max-w-xs mx-auto px-6 py-3.5 bg-black text-white rounded-xl hover:bg-gray-900 transition-all font-bold shadow-md disabled:opacity-50 flex items-center justify-center gap-2 border border-white/15"
+                      className="w-full max-w-xs mx-auto px-6 py-3.5 bg-black text-white rounded-xl hover:bg-gray-900 transition-all font-bold shadow-md disabled:opacity-50 flex items-center justify-center gap-2 border border-white/15 cursor-pointer"
                     >
                       {processingPayment ? <span>{t('paymentPage.processing')}</span> : <span>{t('paymentPage.payWithApplePay')}</span>}
                     </button>
@@ -410,8 +431,8 @@ export function PaymentPage() {
 
                 {selectedMethod === 'google_pay' && (
                   <div className="py-6 text-center space-y-4">
-                    <div className="w-16 h-16 bg-white/5 border border-white/10 rounded-xl flex items-center justify-center mx-auto text-3xl">
-                      🌐
+                    <div className="w-16 h-16 bg-white/5 border border-white/10 rounded-xl flex items-center justify-center mx-auto text-white">
+                      <GoogleIcon className="w-8 h-8" />
                     </div>
                     <h3 className="text-lg font-bold text-white">Google Pay</h3>
                     <p className="text-blue-200 text-sm max-w-xs mx-auto">
@@ -420,7 +441,7 @@ export function PaymentPage() {
                     <button
                       onClick={() => handlePayment('google_pay')}
                       disabled={processingPayment}
-                      className="w-full max-w-xs mx-auto px-6 py-3.5 bg-white text-slate-900 rounded-xl hover:bg-gray-100 transition-all font-bold shadow-md disabled:opacity-50 flex items-center justify-center gap-2"
+                      className="w-full max-w-xs mx-auto px-6 py-3.5 bg-white text-slate-900 rounded-xl hover:bg-gray-100 transition-all font-bold shadow-md disabled:opacity-50 flex items-center justify-center gap-2 cursor-pointer"
                     >
                       {processingPayment ? <span>{t('paymentPage.processing')}</span> : <span>{t('paymentPage.payWithGooglePay')}</span>}
                     </button>
@@ -429,8 +450,8 @@ export function PaymentPage() {
 
                 {selectedMethod === 'cash_on_delivery' && (
                   <div className="py-6 text-center space-y-4">
-                    <div className="w-16 h-16 bg-cyan-500/20 border border-cyan-400/30 rounded-xl flex items-center justify-center mx-auto text-2xl">
-                      💶
+                    <div className="w-16 h-16 bg-cyan-500/20 border border-cyan-400/30 rounded-xl flex items-center justify-center mx-auto text-cyan-300">
+                      <CashIcon className="w-8 h-8" />
                     </div>
                     <h3 className="text-lg font-bold text-white">{t('paymentPage.cashOnDeliveryTitle')}</h3>
                     <p className="text-blue-200 text-sm max-w-sm mx-auto">
@@ -439,7 +460,7 @@ export function PaymentPage() {
                     <button
                       onClick={() => handlePayment('cash_on_delivery')}
                       disabled={processingPayment}
-                      className="w-full max-w-sm mx-auto px-6 py-3.5 bg-gradient-to-r from-cyan-400 to-blue-400 text-blue-900 rounded-xl hover:from-cyan-300 hover:to-blue-300 transition-all font-bold shadow-md disabled:opacity-50 flex items-center justify-center gap-2"
+                      className="w-full max-w-sm mx-auto px-6 py-3.5 bg-gradient-to-r from-cyan-400 to-blue-400 text-blue-900 rounded-xl hover:from-cyan-300 hover:to-blue-300 transition-all font-bold shadow-md disabled:opacity-50 flex items-center justify-center gap-2 cursor-pointer"
                     >
                       {processingPayment ? <span>{t('paymentPage.processing')}</span> : <span>{t('paymentPage.confirmAndPayAtOffice')}</span>}
                     </button>
@@ -449,10 +470,19 @@ export function PaymentPage() {
             )}
 
             {/* Security Badges */}
-            <div className="flex justify-center gap-6 text-blue-300 pt-2">
-              <span className="text-xs flex items-center gap-1.5">{t('paymentPage.sslEncrypted')}</span>
-              <span className="text-xs flex items-center gap-1.5">{t('paymentPage.pciCompliant')}</span>
-              <span className="text-xs flex items-center gap-1.5">{t('paymentPage.fraudProtection')}</span>
+            <div className="flex flex-wrap justify-center gap-6 text-blue-300/80 pt-2">
+              <span className="text-xs flex items-center gap-1.5">
+                <LockIcon className="w-3.5 h-3.5 text-cyan-400" />
+                <span>{t('paymentPage.sslEncrypted')}</span>
+              </span>
+              <span className="text-xs flex items-center gap-1.5">
+                <ShieldCheckIcon className="w-3.5 h-3.5 text-emerald-400" />
+                <span>{t('paymentPage.pciCompliant')}</span>
+              </span>
+              <span className="text-xs flex items-center gap-1.5">
+                <ShieldCheckIcon className="w-3.5 h-3.5 text-cyan-400" />
+                <span>{t('paymentPage.fraudProtection')}</span>
+              </span>
             </div>
           </div>
         </div>

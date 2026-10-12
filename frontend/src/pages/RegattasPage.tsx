@@ -4,7 +4,17 @@ import backgroundImg from '../images/background.png'
 import { Link, useNavigate } from 'react-router-dom'
 import BuoyMapManager from '../components/BuoyMapManager'
 import { useTranslation } from 'react-i18next'
-//questa pagina gestisce la visualizzazione e la gestione delle regate, con funzionalità per filtrare le regate, visualizzare i dettagli, modificare o eliminare le regate (per gli amministratori), e visualizzare la mappa del percorso di gara con le boe posizionate.
+import { AnimatedDeleteButton } from '../components/common/AnimatedDeleteButton'
+import { 
+  BoatIcon, 
+  RegattaFlagIcon, 
+  CalendarIcon, 
+  TrophyIcon, 
+  CoinsIcon, 
+  UsersIcon, 
+  AnchorIcon 
+} from '../components/common/DashboardIcons'
+
 interface Regatta {
   id: string
   name: string
@@ -417,7 +427,10 @@ export function RegattasPage() {
             <header className="mb-8 flex justify-between items-start">
               <div>
                 <h1 className="text-3xl font-bold text-white flex items-center gap-3">
-                  🏁 {t('regattasPage.title')}
+                  <span className="text-cyan-300">
+                    <RegattaFlagIcon className="w-7 h-7" />
+                  </span>
+                  <span>{t('regattasPage.title')}</span>
                 </h1>
                 <p className="text-blue-200 mt-2">{t('regattasPage.manageSailingRegattas')}</p>
               </div>
@@ -523,22 +536,31 @@ export function RegattasPage() {
                         </span>
                       </div>
                       <p className="text-sm text-blue-300 mb-1">Code: {regatta.code}</p>
+                      
                       <div className="flex items-center justify-between mb-3">
-                        <p className="text-xs text-cyan-300 font-medium">
-                          🏆 {regatta.scoring_class || 'ORC'}
+                        <p className="text-xs text-cyan-300 font-medium flex items-center gap-1.5">
+                          <TrophyIcon className="w-3.5 h-3.5 text-cyan-300 shrink-0" />
+                          <span>{regatta.scoring_class || 'ORC'}</span>
                         </p>
                         {regatta.entry_fee !== undefined && regatta.entry_fee > 0 && (
-                          <p className="text-xs text-emerald-300 font-semibold">
-                            💰 €{Number(regatta.entry_fee).toFixed(2)}
+                          <p className="text-xs text-emerald-300 font-semibold flex items-center gap-1">
+                            <CoinsIcon className="w-3.5 h-3.5 text-emerald-300 shrink-0" />
+                            <span>€{Number(regatta.entry_fee).toFixed(2)}</span>
                           </p>
                         )}
                       </div>
-                      <p className="text-xs text-blue-200 mb-2">
-                        📅 {new Date(regatta.start_date).toLocaleDateString()} - {new Date(regatta.end_date).toLocaleDateString()}
+
+                      <p className="text-xs text-blue-200 mb-2 flex items-center gap-1.5">
+                        <CalendarIcon className="w-3.5 h-3.5 text-blue-300 shrink-0" />
+                        <span>{new Date(regatta.start_date).toLocaleDateString()} - {new Date(regatta.end_date).toLocaleDateString()}</span>
                       </p>
+
                       {regatta.max_boats && (
-                        <p className="text-xs text-slate-300 mb-4">
-                          ⛵ {t('regattasPage.maxBoatsText', 'Tetto massimo:')} <span className="font-bold text-cyan-200">{regatta.max_boats} {t('regattasPage.boatsUnit', 'barche')}</span>
+                        <p className="text-xs text-slate-300 mb-4 flex items-center gap-1.5">
+                          <BoatIcon className="w-3.5 h-3.5 text-cyan-300 shrink-0" />
+                          <span>
+                            {t('regattasPage.maxBoatsText', 'Tetto massimo:')} <span className="font-bold text-cyan-200">{regatta.max_boats} {t('regattasPage.boatsUnit', 'barche')}</span>
+                          </span>
                         </p>
                       )}
                     </div>
@@ -556,18 +578,20 @@ export function RegattasPage() {
                               : 'bg-white/5 border border-white/10 text-white/30 cursor-not-allowed opacity-50 select-none'
                           }`}
                         >
-                          ⛵ {t('common.register')}
+                          <BoatIcon className="w-3.5 h-3.5" />
+                          <span>{t('common.register')}</span>
                         </button>
 
                         <button
                           onClick={() => fetchEntries(regatta)}
-                          className="flex-1 px-3 py-1.5 bg-amber-500/20 border border-amber-400/30 text-amber-300 hover:bg-amber-500/30 rounded-lg text-xs font-semibold transition-colors"
+                          className="flex-1 px-3 py-1.5 bg-amber-500/20 border border-amber-400/30 text-amber-300 hover:bg-amber-500/30 rounded-lg text-xs font-semibold transition-colors flex items-center justify-center gap-1.5 cursor-pointer"
                         >
-                          👥 {t('regattasPage.entries')}
+                          <UsersIcon className="w-3.5 h-3.5" />
+                          <span>{t('regattasPage.entries')}</span>
                         </button>
                       </div>
 
-                      <div className="flex gap-2">
+                      <div className="flex gap-2 items-center">
                         <button
                           onClick={() => openCourseMap(regatta)}
                           className="flex-1 px-3 py-1.5 bg-cyan-500/20 border border-cyan-400/30 text-cyan-300 hover:bg-cyan-500/30 rounded-lg text-xs transition-colors"
@@ -578,18 +602,18 @@ export function RegattasPage() {
                         {isAdmin && (
                           <>
                             <button
+                              type="button"
                               onClick={() => openEdit(regatta)}
-                              className="px-3 py-1.5 bg-cyan-500/20 border border-cyan-400/30 text-cyan-300 hover:bg-cyan-500/30 rounded-lg text-xs transition-colors"
+                              className="px-3 py-1.5 bg-cyan-500/20 border border-cyan-400/30 text-cyan-300 hover:bg-cyan-500/30 rounded-lg text-xs transition-colors cursor-pointer"
                             >
                               {t('common.edit')}
                             </button>
 
-                            <button
+                            <AnimatedDeleteButton
+                              size="sm"
                               onClick={() => handleDelete(regatta.id)}
-                              className="px-3 py-1.5 bg-red-500/20 border border-red-400/30 text-red-300 hover:bg-red-500/30 rounded-lg text-xs transition-colors"
-                            >
-                              {t('common.delete')}
-                            </button>
+                              title={t('common.delete', 'Elimina')}
+                            />
                           </>
                         )}
                       </div>
@@ -723,13 +747,13 @@ export function RegattasPage() {
                   <button
                     type="button"
                     onClick={handleCloseEdit}
-                    className="flex-1 px-4 py-2 bg-slate-700 text-white rounded-lg hover:bg-slate-600 transition-colors text-sm"
+                    className="flex-1 px-4 py-2 bg-slate-700 text-white rounded-lg hover:bg-slate-600 transition-colors text-sm cursor-pointer"
                   >
                     {t('common.cancel')}
                   </button>
                   <button
                     type="submit"
-                    className="flex-1 px-4 py-2 bg-cyan-500 hover:bg-cyan-600 text-white rounded-lg text-sm font-medium transition-colors"
+                    className="flex-1 px-4 py-2 bg-cyan-500 hover:bg-cyan-600 text-white rounded-lg text-sm font-medium transition-colors cursor-pointer"
                   >
                     {t('common.save')} {t('regattasPage.changes')}
                   </button>
@@ -859,13 +883,13 @@ export function RegattasPage() {
                   <button
                     type="button"
                     onClick={handleCloseCreate}
-                    className="flex-1 px-4 py-2 bg-slate-700 text-white rounded-lg hover:bg-slate-600 transition-colors text-sm"
+                    className="flex-1 px-4 py-2 bg-slate-700 text-white rounded-lg hover:bg-slate-600 transition-colors text-sm cursor-pointer"
                   >
                     {t('common.cancel')}
                   </button>
                   <button
                     type="submit"
-                    className="flex-1 px-4 py-2 bg-cyan-500 hover:bg-cyan-600 text-white rounded-lg text-sm font-medium transition-colors"
+                    className="flex-1 px-4 py-2 bg-cyan-500 hover:bg-cyan-600 text-white rounded-lg text-sm font-medium transition-colors cursor-pointer"
                   >
                     {t('regattasPage.createAndPlaceMarks')}
                   </button>
@@ -881,8 +905,11 @@ export function RegattasPage() {
             <div className="bg-slate-800 rounded-xl shadow-xl border border-slate-700 w-full max-w-3xl overflow-hidden flex flex-col max-h-[85vh]">
               <div className="p-5 border-b border-slate-700 flex justify-between items-center bg-slate-800">
                 <div>
-                  <h2 className="text-xl font-bold text-white flex items-center gap-2">
-                    ⛵ {t('regattasPage.registeredBoatsAndCrews')}
+                  <h2 className="text-xl font-bold text-white flex items-center gap-2.5">
+                    <span className="text-cyan-400">
+                      <BoatIcon className="w-5 h-5" />
+                    </span>
+                    <span>{t('regattasPage.registeredBoatsAndCrews')}</span>
                     <span className="text-xs font-normal text-cyan-300 bg-cyan-950 px-2.5 py-1 rounded-full border border-cyan-500/30">
                       {entries.length} {selectedRegattaForEntries.max_boats ? `/ ${selectedRegattaForEntries.max_boats}` : ''} {t('regattasPage.boatsUnit', 'barche')}
                     </span>
@@ -891,7 +918,7 @@ export function RegattasPage() {
                 </div>
                 <button
                   onClick={() => setSelectedRegattaForEntries(null)}
-                  className="px-3 py-1.5 bg-slate-700 text-white hover:bg-slate-600 rounded-lg text-xs font-medium transition-colors"
+                  className="px-3 py-1.5 bg-slate-700 text-white hover:bg-slate-600 rounded-lg text-xs font-medium transition-colors cursor-pointer"
                 >
                   ✕ {t('common.close', 'Chiudi')}
                 </button>
@@ -904,8 +931,8 @@ export function RegattasPage() {
                     <p className="text-sm text-slate-400 mt-3">{t('regattasPage.loadingEntries')}</p>
                   </div>
                 ) : entries.length === 0 ? (
-                  <div className="bg-slate-900/60 rounded-xl border border-slate-700 p-12 text-center text-slate-400">
-                    <span className="text-4xl block mb-3">⚓</span>
+                  <div className="bg-slate-900/60 rounded-xl border border-slate-700 p-12 text-center text-slate-400 flex flex-col items-center justify-center">
+                    <AnchorIcon className="w-10 h-10 text-slate-500 mb-3" />
                     <p className="text-base font-semibold text-white">{t('regattasPage.noEntriesFound')}</p>
                     <p className="text-xs text-slate-500 mt-1">{t('regattasPage.noBoatsRegistered')}</p>
                   </div>
@@ -935,13 +962,11 @@ export function RegattasPage() {
                             </span>
 
                             {isAdmin && (
-                              <button
+                              <AnimatedDeleteButton
+                                size="sm"
                                 onClick={() => handleDeleteEntry(entry.id)}
-                                className="px-3 py-1.5 bg-red-500/20 hover:bg-red-500/30 text-red-300 border border-red-500/30 rounded-lg text-xs font-semibold transition-colors flex items-center gap-1 cursor-pointer"
                                 title={t('regattasPage.removeBoatTooltip', 'Rimuovi barca')}
-                              >
-                                🗑️ {t('common.remove', 'Rimuovi')}
-                              </button>
+                              />
                             )}
                           </div>
                         </div>

@@ -2,6 +2,7 @@ import React, { useState, useEffect, useRef, useCallback } from 'react';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import { useTranslation } from 'react-i18next';
+import { AnimatedDeleteButton } from './common/AnimatedDeleteButton';
 
 // Types for buoy/mark management
 interface Buoy {
@@ -185,7 +186,7 @@ const BuoyMapManager: React.FC<BuoyMapManagerProps> = ({
     };
   }, []);
 
-  // 2. Ascoltatore Reattivo per Spostamento Dinamico (Pan/FlyTo alle coordinate della regata)
+  // 2. Ascoltatore Reattivo per Spostamento Dinamico
   useEffect(() => {
     if (mapRef.current && centerLat != null && centerLon != null) {
       const lat = Number(centerLat);
@@ -271,7 +272,7 @@ const BuoyMapManager: React.FC<BuoyMapManagerProps> = ({
 
       if (!readOnly) {
         const btnDelete = document.createElement('button');
-        btnDelete.innerText = `🗑️ ${t('buoyMapManager.deleteBuoy')}`;
+        btnDelete.innerText = `${t('buoyMapManager.deleteBuoy')}`;
         btnDelete.style.marginTop = '6px';
         btnDelete.style.padding = '4px 8px';
         btnDelete.style.backgroundColor = '#ef4444';
@@ -614,16 +615,14 @@ const BuoyMapManager: React.FC<BuoyMapManagerProps> = ({
                           </span>
                         </div>
 
-                        <button
+                        <AnimatedDeleteButton
+                          size="sm"
                           onClick={(e) => {
                             e.stopPropagation();
                             deleteBuoy(buoy, idx);
                           }}
                           title={t('buoyMapManager.deleteBuoy')}
-                          className="p-1 hover:bg-red-500/20 text-slate-400 hover:text-red-400 rounded transition-colors"
-                        >
-                          🗑️
-                        </button>
+                        />
                       </div>
                     );
                   })}

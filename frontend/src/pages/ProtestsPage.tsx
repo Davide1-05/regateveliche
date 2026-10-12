@@ -2,7 +2,15 @@ import React, { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import axios from 'axios';
-//questa pagina gestisce la visualizzazione e la gestione delle proteste per una regata specifica. Gli utenti possono presentare nuove proteste, visualizzare lo stato delle proteste esistenti e, se hanno i permessi appropriati (come gli amministratori o i membri della giuria), aggiornare lo stato delle proteste e registrare le decisioni della giuria.
+import { 
+  BoatIcon, 
+  ScaleIcon, 
+  FileTextIcon, 
+  ClipboardListIcon, 
+  RefreshCwIcon, 
+  AlertTriangleIcon 
+} from '../components/common/DashboardIcons';
+
 const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://api.sail.local';
 
 interface Protest {
@@ -212,7 +220,8 @@ export function ProtestsPage() {
         <header className="mb-8 flex flex-col md:flex-row justify-between items-start md:items-center gap-4 bg-white/10 backdrop-blur-md p-6 rounded-2xl border border-white/20 shadow-xl">
           <div>
             <div className="flex items-center gap-2 text-cyan-300 text-xs font-bold uppercase tracking-wider mb-1">
-              <span></span> {t('protestsPage.headerEyebrow', 'Albo Ufficiale dei Reclami e Proteste')}
+              <ScaleIcon className="w-4 h-4" />
+              <span>{t('protestsPage.headerEyebrow', 'Albo Ufficiale dei Reclami e Proteste')}</span>
             </div>
             <h1 className="text-3xl font-black text-white">{regattaName}</h1>
             <p className="text-sm text-blue-200 mt-1">
@@ -236,7 +245,8 @@ export function ProtestsPage() {
                     : 'bg-slate-700/80 text-slate-300 hover:bg-slate-700'
                 }`}
               >
-                <span>📝</span> {isParticipant ? t('protestsPage.fileProtestBtn', 'Presenta Reclamo') : t('protestsPage.notRegisteredBtn', 'Non Iscritto (Reclamo non consentito)')}
+                <FileTextIcon className="w-4 h-4" />
+                <span>{isParticipant ? t('protestsPage.fileProtestBtn', 'Presenta Reclamo') : t('protestsPage.notRegisteredBtn', 'Non Iscritto (Reclamo non consentito)')}</span>
               </button>
             )}
             <button
@@ -255,14 +265,17 @@ export function ProtestsPage() {
 
         <div className="bg-white/10 backdrop-blur-md rounded-2xl border border-white/20 shadow-2xl overflow-hidden">
           <div className="p-6 border-b border-white/10 flex justify-between items-center">
-            <h2 className="text-lg font-bold text-white flex items-center gap-2">
-              <span>📋</span> {t('protestsPage.protestsListTitle', 'Elenco Proteste e Richieste')} ({protests.length})
+            <h2 className="text-lg font-bold text-white flex items-center gap-2.5">
+              <ClipboardListIcon className="w-5 h-5 text-cyan-300" />
+              <span>{t('protestsPage.protestsListTitle', 'Elenco Proteste e Richieste')}</span>
+              <span className="text-sm font-normal text-slate-300">({protests.length})</span>
             </h2>
             <button 
               onClick={fetchProtests}
-              className="text-xs text-cyan-300 hover:underline flex items-center gap-1 cursor-pointer"
+              className="text-xs text-cyan-300 hover:text-cyan-200 hover:underline flex items-center gap-1.5 cursor-pointer"
             >
-              {t('protestsPage.refreshList', '🔄 Aggiorna Lista')}
+              <RefreshCwIcon className="w-3.5 h-3.5" />
+              <span>{t('protestsPage.refreshList', 'Aggiorna Lista')}</span>
             </button>
           </div>
 
@@ -273,7 +286,7 @@ export function ProtestsPage() {
             </div>
           ) : protests.length === 0 ? (
             <div className="text-center py-16 px-4">
-              <span className="text-5xl block mb-3">⛵</span>
+              <BoatIcon className="w-12 h-12 text-slate-500 block mx-auto mb-3 stroke-[1.5]" />
               <p className="text-lg font-semibold text-white">{t('protestsPage.noProtestsTitle', 'Nessun reclamo presentato')}</p>
               <p className="text-xs text-blue-200 mt-1">{t('protestsPage.noProtestsDesc', 'Al momento non ci sono proteste registrate per questa regata.')}</p>
             </div>
@@ -294,7 +307,7 @@ export function ProtestsPage() {
 
                     <div className="grid sm:grid-cols-2 gap-2 text-sm pt-1">
                       <div>
-                        <span className="text-blue-300 text-xs block">{t('protestsPage.protestingBoat', "Protestante (Barca dello Skipper):")}</span>
+                        <span className="text-blue-300 text-xs block">{t('protestsPage.protakingBoat', "Protestante (Barca dello Skipper):")}</span>
                         <span className="font-bold text-white">{protest.protesting_boat_name || t('protestsPage.registeredBoat', 'Barca Registrata')}</span>
                       </div>
                       <div>
@@ -313,8 +326,11 @@ export function ProtestsPage() {
                     </p>
 
                     {protest.jury_decision && (
-                      <div className="text-xs bg-cyan-950/60 p-3 rounded-lg border border-cyan-500/30 mt-2 text-cyan-200">
-                        <b>{t('protestsPage.juryDecisionNote', '⚖️ Decisione / Nota Giuria:')}</b> {protest.jury_decision}
+                      <div className="text-xs bg-cyan-950/60 p-3 rounded-lg border border-cyan-500/30 mt-2 text-cyan-200 flex items-start gap-2">
+                        <ScaleIcon className="w-4 h-4 text-cyan-400 shrink-0 mt-0.5" />
+                        <div>
+                          <b className="text-cyan-300">{t('protestsPage.juryDecisionNote', 'Decisione / Nota Giuria:')}</b> {protest.jury_decision}
+                        </div>
                       </div>
                     )}
                   </div>
@@ -329,7 +345,8 @@ export function ProtestsPage() {
                         }}
                         className="px-4 py-2 bg-amber-500/20 hover:bg-amber-500/30 text-amber-300 border border-amber-500/40 rounded-xl text-xs font-bold transition-colors cursor-pointer flex items-center justify-center gap-1.5"
                       >
-                        <span>⚖️</span> {t('protestsPage.manageJuryVerdict', 'Gestisci Verdetto (Giuria)')}
+                        <ScaleIcon className="w-3.5 h-3.5" />
+                        <span>{t('protestsPage.manageJuryVerdict', 'Gestisci Verdetto (Giuria)')}</span>
                       </button>
                     </div>
                   )}
@@ -346,7 +363,8 @@ export function ProtestsPage() {
           <div className="bg-slate-900 border border-slate-700 rounded-2xl w-full max-w-lg p-6 shadow-2xl overflow-y-auto max-h-[90vh]">
             <div className="flex justify-between items-center mb-4 pb-3 border-b border-slate-800">
               <h3 className="text-lg font-bold text-white flex items-center gap-2">
-                <span>📝</span> {t('protestsPage.modalFileTitle', 'Presenta Nuovo Reclamo Formale')}
+                <FileTextIcon className="w-5 h-5 text-cyan-400" />
+                <span>{t('protestsPage.modalFileTitle', 'Presenta Nuovo Reclamo Formale')}</span>
               </h3>
               <button 
                 onClick={() => setShowFileModal(false)}
@@ -414,8 +432,9 @@ export function ProtestsPage() {
                 />
               </div>
 
-              <div className="bg-amber-500/10 border border-amber-500/20 p-3 rounded-lg text-xs text-amber-200">
-                {t('protestsPage.declarationWarning', '⚠️ Presentando il reclamo dichiari che i dati forniti sono veritieri e conformi alle norme. La tua barca registrata verrà associata automaticamente.')}
+              <div className="bg-amber-500/10 border border-amber-500/20 p-3 rounded-lg text-xs text-amber-200 flex items-start gap-2.5">
+                <AlertTriangleIcon className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" />
+                <span>{t('protestsPage.declarationWarning', 'Presentando il reclamo dichiari che i dati forniti sono veritieri e conformi alle norme. La tua barca registrata verrà associata automaticamente.')}</span>
               </div>
 
               <div className="flex gap-3 pt-2">
@@ -444,7 +463,8 @@ export function ProtestsPage() {
           <div className="bg-slate-900 border border-slate-700 rounded-2xl w-full max-w-lg p-6 shadow-2xl">
             <div className="flex justify-between items-center mb-4 pb-3 border-b border-slate-800">
               <h3 className="text-lg font-bold text-white flex items-center gap-2">
-                <span>⚖️</span> {t('protestsPage.modalJuryTitle', 'Gestione Giuria & Decisione Ufficiale')}
+                <ScaleIcon className="w-5 h-5 text-amber-400" />
+                <span>{t('protestsPage.modalJuryTitle', 'Gestione Giuria & Decisione Ufficiale')}</span>
               </h3>
               <button 
                 onClick={() => setSelectedProtestForJury(null)}

@@ -1,8 +1,8 @@
 """
-Sail Inventory API Endpoints.
+Endpoint API Inventario Vele.
 
-Provides RESTful endpoints for sail inventory management,
-certification validation, and weather-based recommendations.
+Fornisce endpoint RESTful per la gestione dell'inventario vele,
+validazione certificati e raccomandazioni basate sul meteo.
 """
 
 import uuid
@@ -22,18 +22,18 @@ except ImportError:
     sail_inventory_service = SailInventoryService()
 
 
-router = APIRouter(prefix="/api/sail-inventory", tags=["Sail Inventory"])
+router = APIRouter(prefix="/api/sail-inventory", tags=["Inventario Vele"])
 
 
 # ============================================================================
-# Request/Response Models
+# Modelli Richiesta/Risposta
 # ============================================================================
 
 class SailItemCreate(BaseModel):
-    """Request model for creating a new sail item."""
-    hull_id: str = Field(..., description="Hull identifier")
+    """Modello richiesta per creare un nuovo elemento vela."""
+    hull_id: str = Field(..., description="Identificativo scafo")
     boat_class: Optional[str] = None
-    sail_type: str = Field(..., description="Type of sail: jib, genoa, spinnaker, mainsail, storm_jib")
+    sail_type: str = Field(..., description="Tipo di vela: jib, genoa, spinnaker, mainsail, storm_jib")
     size_code: Optional[str] = None
     sail_number: Optional[str] = None
     certificate_url: Optional[str] = None
@@ -43,7 +43,7 @@ class SailItemCreate(BaseModel):
 
 
 class SailItemUpdate(BaseModel):
-    """Request model for updating a sail item."""
+    """Modello richiesta per aggiornare un elemento vela."""
     size_code: Optional[str] = None
     sail_number: Optional[str] = None
     certificate_url: Optional[str] = None
@@ -53,7 +53,7 @@ class SailItemUpdate(BaseModel):
 
 
 class SailItemResponse(BaseModel):
-    """Response model for a sail item."""
+    """Modello risposta per un elemento vela."""
     id: str
     hull_id: str
     boat_class: Optional[str] = None
@@ -68,7 +68,7 @@ class SailItemResponse(BaseModel):
 
 
 class SailInventoryResponse(BaseModel):
-    """Complete sail inventory response."""
+    """Risposta completa inventario vele."""
     hull_id: str
     boat_class: str
     owner_name: Optional[str] = None
@@ -78,7 +78,7 @@ class SailInventoryResponse(BaseModel):
 
 
 class SailRecommendationResponse(BaseModel):
-    """Sail recommendation based on weather conditions."""
+    """Raccomandazione vela basata sulle condizioni meteo."""
     recommended_sails: List[str]
     wind_range_min: float
     wind_range_max: float
@@ -87,7 +87,7 @@ class SailRecommendationResponse(BaseModel):
 
 
 class CertificateValidationResult(BaseModel):
-    """Certificate validation result."""
+    """Risultato validazione certificato."""
     valid: bool
     issues: List[Dict[str, Any]] = []
     total_sails: int
@@ -95,96 +95,120 @@ class CertificateValidationResult(BaseModel):
 
 
 # ============================================================================
-# API Endpoints
+# Endpoint API
 # ============================================================================
 
-@router.get("/inventory/{hull_id}")
+@router.get(
+    "/inventory/{hull_id}",
+    summary="Ottieni Inventario Vele",
+    description="Recupera l'inventario delle vele per uno scafo specifico. Include tutte le vele e il loro stato di certificazione."
+)
 async def get_inventory(hull_id: str):
     """
-    Retrieve sail inventory for a specific hull.
+    Recupera l'inventario vele per uno scafo specifico.
     
-    Returns the complete inventory including all sails and their certification status.
+    Restituisce l'inventario completo incluse tutte le vele e il loro stato di certificazione.
     """
     # In production, fetch from database using hull_id
     return {
         "hull_id": hull_id,
         "sails": [],
-        "message": "Inventory not found - create new inventory via POST /inventory"
+        "message": "Inventario non trovato - crea nuovo inventario tramite POST /inventory"
     }
 
 
-@router.post("/inventory")
+@router.post(
+    "/inventory",
+    summary="Crea/Aggiorna Inventario Vele",
+    description="Crea o aggiorna l'inventario vele per uno scafo. Crea un nuovo inventario se non esiste, altrimenti aggiorna quello esistente."
+)
 async def create_or_update_inventory(data: Dict[str, Any]):
     """
-    Create or update sail inventory for a hull.
+    Crea o aggiorna l'inventario vele per uno scafo.
     
-    Creates new inventory if none exists, otherwise updates existing one.
+    Crea un nuovo inventario se non esiste, altrimenti aggiorna quello esistente.
     """
     return {
         "status": "success",
-        "message": "Inventory created/updated successfully",
+        "message": "Inventario creato/aggiornato con successo",
         "hull_id": data.get("hull_id"),
         "boat_class": data.get("boat_class")
     }
 
 
-@router.post("/inventory/{hull_id}/sails")
+@router.post(
+    "/inventory/{hull_id}/sails",
+    summary="Aggiungi Vela all'Inventario",
+    description="Aggiunge una nuova vela all'inventario. Crea un nuovo elemento vela e lo associa all'inventario dello scafo."
+)
 async def add_sail(hull_id: str, sail_data: SailItemCreate):
     """
-    Add a new sail to the inventory.
+    Aggiunge una nuova vela all'inventario.
     
-    Creates a new sail item and associates it with the hull's inventory.
+    Crea un nuovo elemento vela e lo associa all'inventario dello scafo.
     """
     # Merge hull_id from path with request body
     full_data = {**sail_data.model_dump(), "hull_id": hull_id}
     
     return {
         "status": "success",
-        "message": "Sail added successfully",
+        "message": "Vela aggiunta con successo",
         "sail": full_data
     }
 
 
-@router.put("/inventory/{hull_id}/sails/{sail_id}")
+@router.put(
+    "/inventory/{hull_id}/sails/{sail_id}",
+    summary="Aggiorna Vela Inventario",
+    description="Aggiorna un elemento vela esistente. Aggiorna solo i campi forniti nel corpo della richiesta."
+)
 async def update_sail(hull_id: str, sail_id: str, updates: SailItemUpdate):
     """
-    Update an existing sail item.
+    Aggiorna un elemento vela esistente.
     
-    Updates only the fields provided in the request body.
+    Aggiorna solo i campi forniti nel corpo della richiesta.
     """
     return {
         "status": "success",
-        "message": "Sail updated successfully",
+        "message": "Vela aggiornata con successo",
         "sail_id": sail_id,
         "updates": updates.model_dump()
     }
 
 
-@router.delete("/inventory/{hull_id}/sails/{sail_id}")
+@router.delete(
+    "/inventory/{hull_id}/sails/{sail_id}",
+    summary="Rimuovi Vela dall'Inventario",
+    description="Rimuove una vela dall'inventario. Elimina permanentemente l'elemento vela dal database."
+)
 async def remove_sail(hull_id: str, sail_id: str):
     """
-    Remove a sail from the inventory.
+    Rimuove una vela dall'inventario.
     
-    Permanently deletes the sail item from the database.
+    Elimina permanentemente l'elemento vela dal database.
     """
     return {
         "status": "success",
-        "message": "Sail removed successfully",
+        "message": "Vela rimossa con successo",
         "sail_id": sail_id
     }
 
 
-@router.get("/inventory/{hull_id}/recommendations")
+@router.get(
+    "/inventory/{hull_id}/recommendations",
+    summary="Raccomandazioni Vela per Meteo",
+    description="Ottieni raccomandazioni vele basate sulle condizioni meteo attuali. Utilizza il SailInventoryService per analizzare le vele disponibili e raccomandare configurazioni appropriate."
+)
 async def get_sail_recommendations(
     hull_id: str,
-    wind_speed: float = Query(..., ge=0, le=100, description="Current wind speed in knots"),
-    sea_state: str = Query("moderate", description="Sea state condition")
+    wind_speed: float = Query(..., ge=0, le=100, description="Velocità del vento attuale in nodi"),
+    sea_state: str = Query("moderate", description="Condizione dello stato del mare")
 ):
     """
-    Get sail recommendations based on current weather conditions.
+    Ottieni raccomandazioni vele basate sulle condizioni meteo attuali.
     
-    Uses the SailInventoryService to analyze available sails and recommend
-    appropriate configurations for the given conditions.
+    Utilizza il SailInventoryService per analizzare le vele disponibili e raccomandare
+    configurazioni appropriate per le condizioni date.
     """
     try:
         recommendations = await sail_inventory_service.get_recommendations(
@@ -203,12 +227,16 @@ async def get_sail_recommendations(
         raise HTTPException(status_code=500, detail=str(e))
 
 
-@router.get("/inventory/{hull_id}/certificates")
+@router.get(
+    "/inventory/{hull_id}/certificates",
+    summary="Valida Certificati Vela",
+    description="Valida tutte le date di scadenza dei certificati delle vele. Controlla se alcune vele hanno ispezioni annuali scadute e segnala i problemi."
+)
 async def validate_certificates(hull_id: str):
     """
-    Validate all sail certificate expiration dates.
+    Valida tutte le date di scadenza dei certificati delle vele.
     
-    Checks if any sails have expired annual inspections and reports issues.
+    Controlla se alcune vele hanno ispezioni annuali scadute e segnala i problemi.
     """
     try:
         result = await sail_inventory_service.validate_certificates(hull_id)
@@ -218,12 +246,16 @@ async def validate_certificates(hull_id: str):
         raise HTTPException(status_code=500, detail=str(e))
 
 
-@router.get("/inventory/{hull_id}/summary")
+@router.get(
+    "/inventory/{hull_id}/summary",
+    summary="Riepilogo Inventario Vele",
+    description="Ottieni un riepilogo dell'inventario vele. Restituisce il conteggio delle vele per tipo e stato di certificazione."
+)
 async def get_inventory_summary(hull_id: str):
     """
-    Get a summary of the sail inventory.
+    Ottieni un riepilogo dell'inventario vele.
     
-    Returns count of sails by type and certification status.
+    Restituisce il conteggio delle vele per tipo e stato di certificazione.
     """
     return {
         "hull_id": hull_id,
@@ -235,56 +267,68 @@ async def get_inventory_summary(hull_id: str):
     }
 
 
-@router.post("/inventory/{hull_id}/sync")
+@router.post(
+    "/inventory/{hull_id}/sync",
+    summary="Sincronizza Inventario ORC/IRC",
+    description="Sincronizza l'inventario con il database esterno di rating ORC/IRC. Aggiorna i numeri di vela e le informazioni di certificazione dalle fonti ufficiali."
+)
 async def sync_inventory(hull_id: str):
     """
-    Sync inventory with external ORC/IRC rating database.
+    Sincronizza l'inventario con il database esterno ORC/IRC.
     
-    Updates sail numbers and certification information from official sources.
+    Aggiorna i numeri di vela e le informazioni di certificazione dalle fonti ufficiali.
     """
     return {
         "status": "success",
-        "message": "Inventory synced successfully",
+        "message": "Inventario sincronizzato con successo",
         "hull_id": hull_id,
         "updated_sails": 0
     }
 
 
 # ============================================================================
-# Registration History Endpoints (Smart Form Auto-fill)
+# Endpoint Storico Iscrizioni (Compilazione Automatica Modulo Intelligente)
 # ============================================================================
 
-@router.get("/registration-history/{user_id}")
+@router.get(
+    "/registration-history/{user_id}",
+    summary="Storico Iscrizioni Utente",
+    description="Recupera i dati storici delle iscrizioni per la compilazione automatica intelligente. Restituisce le iscrizioni precedenti per abilitare il popolamento automatico dei campi."
+)
 async def get_registration_history(user_id: str):
     """
-    Get historical registration data for smart form auto-fill.
+    Recupera i dati storici delle iscrizioni per la compilazione automatica intelligente.
     
-    Returns previous registrations to enable automatic field population.
+    Restituisce le iscrizioni precedenti per abilitare il popolamento automatico dei campi.
     """
     return {
         "user_id": user_id,
         "registrations": [],
-        "message": "No registration history found"
+        "message": "Nessuno storico iscrizioni trovato"
     }
 
 
-@router.post("/registration-history")
+@router.post(
+    "/registration-history",
+    summary="Salva Storico Iscrizione",
+    description="Salva i dati di iscrizione nello storico per il futuro auto-compilamento. Memorizza i dettagli della barca e la configurazione delle vele usate in questa iscrizione."
+)
 async def save_registration_history(data: Dict[str, Any]):
     """
-    Save registration data to history for future auto-fill.
+    Salva i dati di registrazione allo storico per il futuro auto-compilamento.
     
-    Stores boat details and sail configuration used in this registration.
+    Memorizza i dettagli della barca e la configurazione delle vele usate in questa registrazione.
     """
     return {
         "status": "success",
-        "message": "Registration history saved"
+        "message": "Storico iscrizione salvato"
     }
 
 
 # ============================================================================
-# Router Registration Helper
+# Helper Registrazione Router
 # ============================================================================
 
 def register_sail_inventory_routes(app):
-    """Register all sail inventory routes with the FastAPI application."""
+    """Registra tutti i router dell'inventario vele con l'applicazione FastAPI."""
     app.include_router(router)

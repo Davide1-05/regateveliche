@@ -1,5 +1,5 @@
 """
-Dashboard Statistics API - Real-time counter values endpoint.
+Statistiche Cruscotto API - Endpoint valori contatore in tempo reale.
 """
 
 from datetime import datetime, timezone
@@ -12,7 +12,7 @@ from backend.database import get_db as get_db_session
 from backend.models import Regatta, User, Registration, Race
 
 
-router = APIRouter(prefix="/api/dashboard", tags=["Dashboard"])
+router = APIRouter(prefix="/api/dashboard", tags=["Cruscotto"])
 
 
 class DashboardStatsResponse(BaseModel):
@@ -64,8 +64,18 @@ def _get_total_registrations(session: Session) -> int:
     return len(results)
 
 
-@router.get("/stats", response_model=DashboardStatsResponse)
+@router.get(
+    "/stats", 
+    response_model=DashboardStatsResponse,
+    summary="Statistiche Cruscotto",
+    description="Recupera le statistiche del cruscotto in tempo reale: regate attive, velisti registrati, eventi futuri e totale iscrizioni."
+)
 async def get_dashboard_stats(session: Session = Depends(get_db_session)) -> DashboardStatsResponse:
+    """
+    Recupera le statistiche del cruscotto in tempo reale.
+    
+    Include contatori per regate attive, velisti registrati, eventi futuri e totale iscrizioni.
+    """
     try:
         active_regattas = _get_active_regattas_count(session)
         registered_sailors = _get_registered_sailors_count(session)
@@ -83,9 +93,10 @@ async def get_dashboard_stats(session: Session = Depends(get_db_session)) -> Das
     except Exception as e:
         raise HTTPException(
             status_code=500,
-            detail=f"Failed to fetch dashboard statistics: {str(e)}"
+            detail=f"Impossibile recuperare le statistiche del cruscotto: {str(e)}"
         )
 
 
 def register_dashboard_routes(app):
+    """Registra i router del cruscotto con l'applicazione FastAPI."""
     app.include_router(router)

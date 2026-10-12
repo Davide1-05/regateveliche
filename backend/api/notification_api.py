@@ -1,9 +1,9 @@
 """
-Notification Service API Endpoints.
+Servizio Notifiche API Endpoints.
 
-Provides RESTful endpoints for multi-channel notification delivery:
-- Push notifications (FCM)
-- SMS messages (Twilio)
+Fornisce endpoint RESTful per la consegna di notifiche multicanale:
+- Notifiche push (FCM)
+- Messaggi SMS (Twilio)
 - WhatsApp Business API
 - Email notifications
 """
@@ -24,34 +24,34 @@ except ImportError:
     notification_service = NotificationService()
 
 
-router = APIRouter(prefix="/api/notifications", tags=["Notifications"])
+router = APIRouter(prefix="/api/notifications", tags=["Notifiche"])
 
 
 # ============================================================================
-# Request/Response Models
+# Modelli Richiesta/Risposta
 # ============================================================================
 
 class NotificationSendRequest(BaseModel):
-    """Request to send a single notification."""
-    recipient_id: str = Field(..., description="User ID or device token")
+    """Richiesta per inviare una notifica."""
+    recipient_id: str = Field(..., description="ID utente o token dispositivo")
     title: str = Field(..., max_length=100)
     body: str = Field(..., max_length=500)
-    channel: str = Field("push", description="Channel: push, sms, whatsapp, email")
-    priority: str = Field("normal", description="Priority: low, normal, high")
-    data: Dict[str, Any] = Field(default_factory=dict, description="Additional payload for deep linking")
+    channel: str = Field("push", description="Canale: push, sms, whatsapp, email")
+    priority: str = Field("normal", description="Priorità: low, normal, high")
+    data: Dict[str, Any] = Field(default_factory=dict, description="Payload aggiuntivo per deep linking")
 
 
 class NotificationBulkRequest(BaseModel):
-    """Request to send notifications to multiple recipients."""
+    """Richiesta per inviare notifiche a più destinatari."""
     title: str = Field(..., max_length=100)
     body: str = Field(..., max_length=500)
-    recipient_ids: List[str] = Field(..., min_items=1, description="List of recipient IDs")
-    channel: str = Field("push", description="Channel: push, sms, whatsapp, email")
-    priority: str = Field("normal", description="Priority: low, normal, high")
+    recipient_ids: List[str] = Field(..., min_items=1, description="Lista di ID destinatari")
+    channel: str = Field("push", description="Canale: push, sms, whatsapp, email")
+    priority: str = Field("normal", description="Priorità: low, normal, high")
 
 
 class NotificationSendResponse(BaseModel):
-    """Response after sending a notification."""
+    """Risposta dopo l'invio di una notifica."""
     success: bool
     message_id: Optional[str] = None
     error: Optional[str] = None
@@ -60,7 +60,7 @@ class NotificationSendResponse(BaseModel):
 
 
 class NotificationLogEntry(BaseModel):
-    """A single notification log entry."""
+    """Voce singola del registro notifiche."""
     id: str
     user_id: str
     title: str
@@ -73,7 +73,7 @@ class NotificationLogEntry(BaseModel):
 
 
 class NotificationLogResponse(BaseModel):
-    """Paginated notification log response."""
+    """Risposta registro notifiche con paginazione."""
     notifications: List[NotificationLogEntry]
     total_count: int
     page: int
@@ -82,7 +82,7 @@ class NotificationLogResponse(BaseModel):
 
 
 class UserPreferenceUpdate(BaseModel):
-    """Request to update user notification preferences."""
+    """Richiesta per aggiornare le preferenze di notifica utente."""
     app_notifications_enabled: Optional[bool] = None
     whatsapp_enabled: Optional[bool] = None
     sms_enabled: Optional[bool] = None
@@ -92,7 +92,7 @@ class UserPreferenceUpdate(BaseModel):
 
 
 class UserPreferenceResponse(BaseModel):
-    """User notification preferences response."""
+    """Risposta preferenze di notifica utente."""
     user_id: str
     app_notifications_enabled: bool = True
     whatsapp_enabled: bool = False
@@ -103,16 +103,20 @@ class UserPreferenceResponse(BaseModel):
 
 
 # ============================================================================
-# API Endpoints
+# Endpoint API
 # ============================================================================
 
-@router.post("/send", response_model=NotificationSendResponse)
+@router.post(
+    "/send", 
+    response_model=NotificationSendResponse,
+    summary="Invia Notifica Singola",
+    description="Invia una notifica tramite il canale specificato. Supporta push (FCM), SMS (Twilio), WhatsApp ed email."
+)
 async def send_notification(request: NotificationSendRequest):
     """
-    Send a notification via the specified channel.
+    Invia una notifica tramite il canale specificato.
     
-    Supports push (FCM), SMS (Twilio), WhatsApp, and email delivery.
-    High priority notifications bypass quiet hours.
+    Le notifiche ad alta priorità bypassano le ore di silenzio.
     """
     from backend.services.notification_service import NotificationMessage
     
@@ -129,12 +133,17 @@ async def send_notification(request: NotificationSendRequest):
     return NotificationSendResponse(**result.model_dump())
 
 
-@router.post("/send/bulk", response_model=NotificationSendResponse)
+@router.post(
+    "/send/bulk", 
+    response_model=NotificationSendResponse,
+    summary="Invio Notifiche Multiple",
+    description="Invia notifiche a più destinatari simultaneamente. Utile per broadcast di aggiornamenti regate o avvisi."
+)
 async def send_bulk_notifications(request: NotificationBulkRequest):
     """
-    Send notifications to multiple recipients simultaneously.
+    Invia notifiche a più destinatari contemporaneamente.
     
-    Useful for broadcasting regatta updates or alerts.
+    Utile per broadcast di aggiornamenti regata o avvisi.
     """
     from backend.services.notification_service import NotificationMessage
     
@@ -159,12 +168,16 @@ async def send_bulk_notifications(request: NotificationBulkRequest):
     )
 
 
-@router.post("/regatta-update")
+@router.post(
+    "/regatta-update",
+    summary="Aggiornamento Regata",
+    description="Invia un aggiornamento di regata ai partecipanti registrati. Recupera automaticamente tutti i partecipanti per la regata specificata."
+)
 async def send_regatta_update(data: Dict[str, Any]):
     """
-    Send a regatta update notification to registered participants.
+    Invia un aggiornamento di regata ai partecipanti registrati.
     
-    Automatically fetches all participants for the given regatta and sends updates.
+    Recupera automaticamente tutti i partecipanti per la data regata e invia gli aggiornamenti.
     """
     regatta_id = data.get("regatta_id")
     title = data.get("title", "Regatta Update")
@@ -175,7 +188,7 @@ async def send_regatta_update(data: Dict[str, Any]):
     recipient_ids = []  # Would be: db.query(Participant).filter_by(regatta_id=regatta_id)
     
     if not recipient_ids:
-        raise HTTPException(status_code=404, detail="No participants found for this regatta")
+        raise HTTPException(status_code=404, detail="Nessun partecipante trovato per questa regata")
     
     result = await notification_service.send_regatta_update_notification(
         regatta_id, title, body, recipient_ids, channel
@@ -188,12 +201,16 @@ async def send_regatta_update(data: Dict[str, Any]):
     }
 
 
-@router.post("/payment-confirmation")
+@router.post(
+    "/payment-confirmation",
+    summary="Conferma Pagamento SMS",
+    description="Invia la conferma di pagamento via SMS. Formatta automaticamente il messaggio con importo e valuta."
+)
 async def send_payment_confirmation(data: Dict[str, Any]):
     """
-    Send payment confirmation via SMS.
+    Invia la conferma di pagamento via SMS.
     
-    Automatically formats the message with amount and currency.
+    Formatta automaticamente il messaggio con importo e valuta.
     """
     user_phone = data.get("user_phone")
     amount = float(data.get("amount", 0))
@@ -209,12 +226,16 @@ async def send_payment_confirmation(data: Dict[str, Any]):
     }
 
 
-@router.post("/ocs-alert")
+@router.post(
+    "/ocs-alert",
+    summary="Allerta OCS Skipper",
+    description="Invia un'allerta OCS (On Course Side) allo skipper. Notifica ad alta priorità per violazioni dell'integrità della gara."
+)
 async def send_ocs_alert(data: Dict[str, Any]):
     """
-    Send OCS (On Course Side) alert to skipper.
+    Invia un'allerta OCS allo skipper.
     
-    High-priority notification for race integrity violations.
+    Notifica ad alta priorità per violazioni dell'integrità della gara.
     """
     skipper_name = data.get("skipper_name", "Skipper")
     race_number = int(data.get("race_number", 0))
@@ -227,17 +248,17 @@ async def send_ocs_alert(data: Dict[str, Any]):
     }
 
 
-@router.get("/logs")
+@router.get(
+    "/logs",
+    summary="Registro Notifiche",
+    description="Recupera il registro di consegna delle notifiche. Mostra la cronologia di tutte le notifiche inviate con il loro stato."
+)
 async def get_notification_logs(
-    user_id: Optional[str] = Query(None),
+    user_id: Optional[str] = Query(None, description="Filtra per ID utente"),
     page: int = Query(1, ge=1),
     per_page: int = Query(50, ge=1, le=200)
 ):
-    """
-    Retrieve notification delivery logs.
-    
-    Shows history of all sent notifications with their status.
-    """
+    """Recupera il registro di consegna delle notifiche con paginazione."""
     # In production, query database with pagination
     return NotificationLogResponse(
         notifications=[],
@@ -248,27 +269,28 @@ async def get_notification_logs(
     )
 
 
-@router.get("/logs/{notification_id}")
+@router.get(
+    "/logs/{notification_id}",
+    summary="Dettaglio Notifica",
+    description="Ottieni i dettagli di una specifica notifica inviata. Include informazioni complete sulla consegna inclusi ID messaggio esterni."
+)
 async def get_notification_log(notification_id: str):
-    """
-    Get details for a specific notification delivery.
-    
-    Returns full delivery information including external message IDs.
-    """
+    """Ottieni i dettagli di una specifica notifica inviata."""
     return {
         "id": notification_id,
         "status": "sent",
-        "message": "Notification log entry not found"
+        "message": "Voce registro notifica non trovata"
     }
 
 
-@router.get("/preferences/{user_id}", response_model=UserPreferenceResponse)
+@router.get(
+    "/preferences/{user_id}", 
+    response_model=UserPreferenceResponse,
+    summary="Preferenze Notifiche Utente",
+    description="Ottieni le preferenze di notifica dell'utente. Include impostazioni per tutti i canali di consegna."
+)
 async def get_user_preferences(user_id: str):
-    """
-    Get user notification preferences.
-    
-    Returns current settings for all delivery channels.
-    """
+    """Ottieni le preferenze di notifica dell'utente."""
     return UserPreferenceResponse(
         user_id=user_id,
         app_notifications_enabled=True,
@@ -277,51 +299,51 @@ async def get_user_preferences(user_id: str):
     )
 
 
-@router.put("/preferences/{user_id}")
+@router.put(
+    "/preferences/{user_id}",
+    summary="Aggiorna Preferenze Notifiche",
+    description="Aggiorna le preferenze di notifica dell'utente. Permette agli utenti di configurare i canali per ricevere notifiche."
+)
 async def update_user_preferences(user_id: str, updates: UserPreferenceUpdate):
-    """
-    Update user notification preferences.
-    
-    Allows users to configure which channels they want to receive notifications on.
-    """
+    """Aggiorna le preferenze di notifica dell'utente."""
     return {
         "status": "success",
-        "message": "Preferences updated successfully",
+        "message": "Preferenze aggiornate con successo",
         "user_id": user_id,
         "preferences": updates.model_dump()
     }
 
 
-@router.post("/quiet-hours/check")
+@router.post(
+    "/quiet-hours/check",
+    summary="Verifica Ore di Silenzio",
+    description="Controlla se le ore di silenzio sono attualmente attive. Restituisce se le notifiche devono essere ritardate in base al fuso orario."
+)
 async def check_quiet_hours(timezone: str = "Europe/Rome"):
-    """
-    Check if quiet hours are currently active.
-    
-    Returns whether notifications should be delayed based on user timezone.
-    """
+    """Verifica se le ore di silenzio sono attualmente attive."""
     is_quiet = await notification_service.check_quiet_hours(timezone)
     
     return {
         "is_quiet_hours": is_quiet,
         "timezone": timezone,
-        "message": "Notifications will be delayed during quiet hours" if is_quiet else "Normal delivery allowed"
+        "message": "Le notifiche verranno ritardate durante le ore di silenzio" if is_quiet else "Consegna normale consentita"
     }
 
 
-@router.post("/test/{channel}")
+@router.post(
+    "/test/{channel}",
+    summary="Notifica Test Canale",
+    description="Invia una notifica test per verificare la configurazione del canale. Utile per il debug e la verifica della configurazione Twilio/FCM/WhatsApp."
+)
 async def send_test_notification(channel: str):
-    """
-    Send a test notification to verify channel configuration.
-    
-    Useful for debugging and verifying Twilio/FCM/WhatsApp setup.
-    """
+    """Invia una notifica test per verificare la configurazione del canale."""
     if channel not in ["push", "sms", "whatsapp", "email"]:
-        raise HTTPException(status_code=400, detail=f"Invalid channel: {channel}")
+        raise HTTPException(status_code=400, detail=f"Canale non valido: {channel}")
     
     result = await notification_service.send_notification(
         NotificationMessage(
-            title="Test Notification",
-            body="This is a test message from Regatta Platform.",
+            title="Notifica Test",
+            body="Questo è un messaggio di test dalla Piattaforma Regata.",
             recipient_id="test@example.com",  # Would be actual device token/phone in production
             channel=channel,
             priority="normal"
@@ -337,9 +359,9 @@ async def send_test_notification(channel: str):
 
 
 # ============================================================================
-# Router Registration Helper
+# Helper Registrazione Router
 # ============================================================================
 
 def register_notification_routes(app):
-    """Register all notification routes with the FastAPI application."""
+    """Registra tutti i router delle notifiche con l'applicazione FastAPI."""
     app.include_router(router)

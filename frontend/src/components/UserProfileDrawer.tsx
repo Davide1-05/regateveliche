@@ -15,6 +15,32 @@ export interface UserData {
 
 const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://api.sail.local';
 
+// Helper per leggere il ruolo reale salvato nella sessione
+const getStoredRole = (): string => {
+  const direct = localStorage.getItem('user_role') || localStorage.getItem('role');
+  if (direct) return direct.toUpperCase();
+  try {
+    const rawUser = localStorage.getItem('user');
+    if (rawUser) {
+      const parsed = JSON.parse(rawUser);
+      if (parsed.role) return String(parsed.role).toUpperCase();
+    }
+  } catch {
+    // ignore
+  }
+  return 'SAILOR';
+};
+
+const getStoredUser = () => {
+  try {
+    const raw = localStorage.getItem('user');
+    if (raw) return JSON.parse(raw);
+  } catch {
+    // ignore
+  }
+  return null;
+};
+
 const UserProfileDrawer: React.FC<{ onLogout?: () => void }> = ({ onLogout }) => {
   const { t } = useTranslation();
   const navigate = useNavigate();
@@ -24,13 +50,17 @@ const UserProfileDrawer: React.FC<{ onLogout?: () => void }> = ({ onLogout }) =>
   const [activeTab, setActiveTab] = useState<'tessera' | 'anagrafica'>('tessera');
   const [status, setStatus] = useState<'available' | 'racing' | 'offline'>('available');
 
-  const [userData, setUserData] = useState<UserData>({
-    id: 'usr_883920_reg',
-    fullName: 'Davide Capitano',
-    email: 'davidecapitano@gmail.com',
-    role: 'SAILOR',
-    fivNumber: 'FIV-883920',
-    avatarUrl: localStorage.getItem('user_avatar') || null
+  // Inizializzazione dinamica dal localStorage per non mostrare mai valori fissi errati
+  const [userData, setUserData] = useState<UserData>(() => {
+    const storedUser = getStoredUser();
+    return {
+      id: storedUser?.id || 'usr_883920_reg',
+      fullName: storedUser?.full_name || storedUser?.name || 'Davide Capitano',
+      email: storedUser?.email || localStorage.getItem('user_email') || 'davidecapitano@gmail.com',
+      role: getStoredRole(),
+      fivNumber: storedUser?.fiv_number || 'FIV-883920',
+      avatarUrl: localStorage.getItem('user_avatar') || storedUser?.avatar_url || null
+    };
   });
 
   const [copiedEmail, setCopiedEmail] = useState(false);
@@ -67,32 +97,50 @@ const UserProfileDrawer: React.FC<{ onLogout?: () => void }> = ({ onLogout }) =>
     const token = getAuthToken();
     if (!token) return;
 
-    try {
-      const res = await fetch(`${API_BASE_URL}/api/v1/users/me`, {
-        headers: {
-          'Authorization': `Bearer ${token}`
-        }
-      });
+    // Prova gli endpoint tipici del backend FastAPI
+    const candidateEndpoints = [
+      `${API_BASE_URL}/api/auth/me`,
+      `${API_BASE_URL}/api/users/me`,
+      `${API_BASE_URL}/auth/me`,
+      `${API_BASE_URL}/api/v1/users/me`
+    ];
 
-      if (res.ok) {
-        const data = await res.json();
-        setUserData({
-          id: data.id || 'usr_883920_reg',
-          fullName: data.full_name || data.email.split('@')[0],
-          email: data.email,
-          role: data.role ? String(data.role).toUpperCase() : (localStorage.getItem('user_role')?.toUpperCase() || 'SAILOR'),
-          fivNumber: data.fiv_number || 'FIV-883920',
-          avatarUrl: data.avatar_url
-            ? (data.avatar_url.startsWith('http') ? data.avatar_url : `${API_BASE_URL}${data.avatar_url}`)
-            : null,
-          operationalStatus: data.operational_status || 'available'
+    for (const endpoint of candidateEndpoints) {
+      try {
+        const res = await fetch(endpoint, {
+          headers: {
+            'Authorization': `Bearer ${token}`
+          }
         });
-        if (data.operational_status) {
-          setStatus(data.operational_status);
+
+        if (res.ok) {
+          const data = await res.json();
+          const effectiveRole = data.role ? String(data.role).toUpperCase() : getStoredRole();
+          
+          setUserData((prev) => ({
+            ...prev,
+            id: data.id || prev.id,
+            fullName: data.full_name || data.name || prev.fullName,
+            email: data.email || prev.email,
+            role: effectiveRole,
+            fivNumber: data.fiv_number || prev.fivNumber,
+            avatarUrl: data.avatar_url
+              ? (data.avatar_url.startsWith('http') ? data.avatar_url : `${API_BASE_URL}${data.avatar_url}`)
+              : prev.avatarUrl,
+            operationalStatus: data.operational_status || prev.operationalStatus
+          }));
+
+          if (data.operational_status) {
+            setStatus(data.operational_status);
+          }
+          if (data.role) {
+            localStorage.setItem('user_role', data.role.toLowerCase());
+          }
+          break; // Trovato ed elaborato con successo
         }
+      } catch {
+        // prova il candidato successivo
       }
-    } catch (err) {
-      console.warn('Errore sincronizzazione profilo utente:', err);
     }
   };
 
@@ -133,7 +181,7 @@ const UserProfileDrawer: React.FC<{ onLogout?: () => void }> = ({ onLogout }) =>
     formData.append('file', file);
 
     try {
-      const res = await fetch(`${API_BASE_URL}/api/v1/users/me/avatar`, {
+      const res = await fetch(`${API_BASE_URL}/api/users/me/avatar`, {
         method: 'POST',
         headers: {
           'Authorization': `Bearer ${token}`
@@ -165,7 +213,7 @@ const UserProfileDrawer: React.FC<{ onLogout?: () => void }> = ({ onLogout }) =>
     if (!token) return;
 
     try {
-      await fetch(`${API_BASE_URL}/api/v1/users/me`, {
+      await fetch(`${API_BASE_URL}/api/users/me`, {
         method: 'PATCH',
         headers: {
           'Authorization': `Bearer ${token}`,
@@ -209,7 +257,7 @@ const UserProfileDrawer: React.FC<{ onLogout?: () => void }> = ({ onLogout }) =>
 
   const displayName = userData?.fullName || 'Davide Capitano';
   const displayEmail = userData?.email || 'davidecapitano@gmail.com';
-  const displayRole = userData?.role || 'SAILOR';
+  const displayRole = (userData?.role || getStoredRole()).toUpperCase();
   const initialLetter = (displayName.charAt(0) || 'D').toUpperCase();
   const isDark = menuTheme === 'dark';
 
@@ -533,7 +581,7 @@ const UserProfileDrawer: React.FC<{ onLogout?: () => void }> = ({ onLogout }) =>
                 </button>
               </div>
 
-              {/* Tab Switcher (solo 2 schede) */}
+              {/* Tab Switcher */}
               <div className="flex px-6 pt-3 gap-2 bg-slate-900/40 border-b border-slate-800/80 overflow-x-auto">
                 <button
                   onClick={() => setActiveTab('tessera')}
