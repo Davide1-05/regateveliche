@@ -14,7 +14,6 @@ import RegattaMapPage from './pages/RegattaMapPage'
 import RegattasPage from './pages/RegattasPage'
 import ClubsPage from './pages/ClubsPage'
 import ProtestsPage from './pages/ProtestsPage'
-import { RaceArrivalsPageWrapper } from './pages/RaceArrivalsPageWrapper' // <-- Aggiunto import
 import { PluginProvider } from './config/featureFlags'
 
 const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://api.sail.local'
@@ -94,6 +93,7 @@ const useAuthInterceptor = () => {
         const refreshToken = localStorage.getItem('refresh_token')
         if (!refreshToken) {
           localStorage.removeItem('access_token')
+          localStorage.removeItem('refresh_token')
           localStorage.removeItem('token_type')
           localStorage.removeItem('user_role')
           localStorage.removeItem('token')
@@ -190,7 +190,6 @@ function AppContent() {
       <Route path="/reset-password" element={<ResetPasswordPage />} />
       <Route path="/dashboard" element={<DashboardPage />} />
 
-
       <Route path="/notices" element={<OfficialNoticeBoardPage />} />
       <Route path="/payment/:regattaId" element={<PaymentPage />} />
 
@@ -203,9 +202,6 @@ function AppContent() {
 
       {/* Rotta Bacheca Proteste */}
       <Route path="/regattas/:regattaId/protests" element={<ProtestsPage />} />
-
-      {/* 🏁 Rotta Arrivi & Fotofinish */}
-      <Route path="/races/:raceId/arrivals" element={<RaceArrivalsPageWrapper />} />
 
       <Route path="/clubs" element={<ClubsPage />} />
 

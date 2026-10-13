@@ -6,14 +6,12 @@ import backgroundImg from '../images/background.png';
 import LanguageSwitcher from '../components/LanguageSwitcher';
 import { useDashboardStats } from '../hooks/useDashboardStats';
 import UserProfileDrawer from '../components/UserProfileDrawer';
-import { AnimatedDeleteButton } from '../components/common/AnimatedDeleteButton';
 import { 
   BoatIcon, 
   RegattaFlagIcon, 
   CalendarIcon, 
   ClubIcon, 
   MapTrackIcon, 
-  CameraIcon, 
   JuryScaleIcon as JuryScalesIcon, 
   TrophyIcon, 
   PlusIcon 
@@ -26,21 +24,13 @@ function DashboardPage() {
   const navigate = useNavigate();
   const { stats, isLoading, isPollingActive } = useDashboardStats(30000);
 
-  // Stato per le regate completate e per il filtro di ricerca interno (proteste)
+  // Stato per le regate completate e per il filtro di ricerca interno (proreste)
   const [completedRegattas, setCompletedRegattas] = useState<any[]>([]);
   const [protestSearchQuery, setProtestSearchQuery] = useState('');
   const [loadingRegattas, setLoadingRegattas] = useState(false);
 
   // Controllo RBAC
   const [isAdmin, setIsAdmin] = useState(false);
-
-  // Stati per il Modale Fotofinish / Giuria Arrivi
-  const [showFinishModal, setShowFinishModal] = useState(false);
-  const [allRegattas, setAllRegattas] = useState<any[]>([]);
-  const [selectedRegattaId, setSelectedRegattaId] = useState<string>('');
-  const [races, setRaces] = useState<any[]>([]);
-  const [loadingRaces, setLoadingRaces] = useState(false);
-  const [creatingRace, setCreatingRace] = useState(false);
 
   useEffect(() => {
     const userRole = localStorage.getItem('user_role') || 'sailor';
@@ -80,102 +70,13 @@ function DashboardPage() {
     window.location.href = '/login';
   };
 
-  // Apertura modale gestione arrivi
-  const handleOpenFinishModal = async () => {
-    setShowFinishModal(true);
-    try {
-      const res = await axios.get(`${API_BASE_URL}/regattas`);
-      const list = res.data.regattas || [];
-      setAllRegattas(list);
-      if (list.length > 0) {
-        const activeReg = list.find((r: any) => r.status === 'active' || r.status === 'open') || list[0];
-        setSelectedRegattaId(activeReg.id);
-        loadRacesForRegatta(activeReg.id);
-      }
-    } catch (err) {
-      console.error("Errore nel recupero regate per gli arrivi:", err);
-    }
-  };
-
-  // Carica le prove della regata selezionata
-  const loadRacesForRegatta = async (regattaId: string) => {
-    if (!regattaId) return;
-    try {
-      setLoadingRaces(true);
-      const res = await axios.get(`${API_BASE_URL}/regattas/${regattaId}/races`);
-      setRaces(res.data.races || []);
-    } catch (err) {
-      console.error("Errore caricamento prove:", err);
-      setRaces([]);
-    } finally {
-      setLoadingRaces(false);
-    }
-  };
-
-  const handleSelectRegatta = (regattaId: string) => {
-    setSelectedRegattaId(regattaId);
-    loadRacesForRegatta(regattaId);
-  };
-
-  // Elimina una prova
-  const handleDeleteRace = async (raceId: string, raceNumber: number) => {
-    if (!window.confirm(`Sei sicuro di voler eliminare la Prova #${raceNumber}? Verranno rimossi anche tutti gli arrivi e le foto registrati per questa prova.`)) {
-      return;
-    }
-
-    try {
-      const token = localStorage.getItem('access_token') || localStorage.getItem('token');
-      await axios.delete(`${API_BASE_URL}/api/races/${raceId}`, {
-        headers: { Authorization: `Bearer ${token}` }
-      });
-      if (selectedRegattaId) {
-        loadRacesForRegatta(selectedRegattaId);
-      }
-    } catch (err) {
-      console.error("Errore eliminazione prova:", err);
-      alert("Impossibile eliminare la prova.");
-    }
-  };
-
-  // Crea una nuova prova per la regata e naviga al fotofinish
-  const handleCreateAndOpenRace = async () => {
-    if (!selectedRegattaId) return;
-    try {
-      setCreatingRace(true);
-      const maxNumber = races.length > 0 ? Math.max(...races.map((r: any) => r.race_number || 0)) : 0;
-      const nextNumber = maxNumber + 1;
-
-      const token = localStorage.getItem('access_token') || localStorage.getItem('token');
-      const res = await axios.post(
-        `${API_BASE_URL}/api/regattas/${selectedRegattaId}/races`,
-        {
-          scheduled_start: new Date().toISOString(),
-          race_number: nextNumber,
-          course_type: 'windward_leeward'
-        },
-        {
-          headers: { Authorization: `Bearer ${token}` }
-        }
-      );
-      setShowFinishModal(false);
-      navigate(`/races/${res.data.id}/arrivals`);
-    } catch (err) {
-      console.error("Errore creazione prova:", err);
-      alert("Impossibile avviare una nuova prova per questa regata.");
-    } finally {
-      setCreatingRace(false);
-    }
-  };
-
   const filteredCompletedRegattas = completedRegattas.filter((reg) =>
     reg.name.toLowerCase().includes(protestSearchQuery.toLowerCase())
   );
 
-  const nextCalculatedRaceNumber = (races.length > 0 ? Math.max(...races.map((r: any) => r.race_number || 0)) : 0) + 1;
-
   return (
     <div className="min-h-screen">
-      {/* Background overlay originale */}
+      {/* Background overlay */}
       <div 
         className="fixed inset-0 bg-cover bg-center bg-no-repeat"
         style={{ backgroundImage: `url(${backgroundImg})` }}
@@ -232,7 +133,7 @@ function DashboardPage() {
             <p className="text-blue-200/80 text-sm mt-1">{t('dashboard.description')}</p>
           </section>
 
-          {/* STATS CARDS: Stile glass originale (bg-white/10) con icone SVG nitide */}
+          {/* STATS CARDS */}
           <div className="grid md:grid-cols-3 gap-6 mb-8">
             <div className="bg-white/10 backdrop-blur-md rounded-2xl border border-white/15 p-6 hover:bg-white/[0.14] transition-all relative overflow-hidden shadow-lg group">
               {isLoading && (
@@ -313,7 +214,7 @@ function DashboardPage() {
               {t('dashboard.quickActions')}
             </h3>
             
-            <div className="grid md:grid-cols-2 gap-4">
+            <div className="grid md:grid-cols-3 gap-4">
               {/* Card 1: Regate */}
               {isAdmin ? (
                 <Link to="/regattas" className="flex items-center gap-4 p-4 bg-white/5 border border-white/10 rounded-xl hover:bg-white/10 hover:border-cyan-400/30 transition-all group">
@@ -370,26 +271,6 @@ function DashboardPage() {
                   <p className="text-xs text-blue-200/80 mt-0.5">{t('dashboard.gpsTracking')}</p>
                 </div>
               </Link>
-
-              {/* Card 4: Giuria Arrivi & Fotofinish */}
-              {isAdmin && (
-                <button
-                  type="button"
-                  onClick={handleOpenFinishModal}
-                  className="flex items-center gap-4 p-4 bg-gradient-to-r from-cyan-500/10 to-blue-500/10 border border-cyan-400/30 rounded-xl hover:from-cyan-500/20 hover:to-blue-500/20 hover:border-cyan-400/60 transition-all group text-left cursor-pointer w-full shadow-sm"
-                >
-                  <div className="w-11 h-11 rounded-lg bg-cyan-500/20 border border-cyan-400/40 flex items-center justify-center text-cyan-300 group-hover:scale-105 transition-transform">
-                    <CameraIcon className="w-5 h-5" />
-                  </div>
-                  <div>
-                    <p className="font-semibold text-cyan-300 text-sm flex items-center gap-2">
-                      Giuria Arrivi & Fotofinish
-                      <span className="text-[10px] bg-cyan-500/20 text-cyan-200 px-2 py-0.5 rounded-full border border-cyan-400/30 font-medium">LIVE</span>
-                    </p>
-                    <p className="text-xs text-blue-200/80 mt-0.5">Cronometraggio e scatto traguardo prove</p>
-                  </div>
-                </button>
-              )}
             </div>
           </section>
 
@@ -471,154 +352,6 @@ function DashboardPage() {
           </section>
         </main>
       </div>
-
-      {/* MODALE: SELEZIONE REGATA E PROVE FOTOFINISH */}
-      {showFinishModal && (
-        <div className="fixed inset-0 bg-slate-950/80 backdrop-blur-md flex items-center justify-center z-50 p-4 transition-all">
-          <div className="bg-gradient-to-b from-slate-900/95 via-slate-900/90 to-slate-950/95 backdrop-blur-2xl border border-white/15 rounded-3xl max-w-lg w-full p-6 sm:p-7 shadow-2xl shadow-cyan-950/50 space-y-5 text-white ring-1 ring-cyan-500/20">
-            
-            {/* Header Modale */}
-            <div className="flex justify-between items-start border-b border-white/10 pb-4">
-              <div className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-cyan-500/20 to-blue-600/20 border border-cyan-400/30 flex items-center justify-center text-cyan-300 shadow-inner shadow-cyan-500/10">
-                  <RegattaFlagIcon className="w-5 h-5" />
-                </div>
-                <div>
-                  <h3 className="text-base font-bold text-white tracking-tight">
-                    Linea di Arrivo (Fotofinish)
-                  </h3>
-                  <p className="text-xs text-blue-200/70 font-normal">
-                    Seleziona la regata e gestisci la prova attiva
-                  </p>
-                </div>
-              </div>
-              <button 
-                onClick={() => setShowFinishModal(false)}
-                className="w-8 h-8 rounded-full bg-white/5 hover:bg-white/15 border border-white/10 text-slate-400 hover:text-white flex items-center justify-center text-sm transition-all cursor-pointer"
-              >
-                ✕
-              </button>
-            </div>
-
-            {/* Menu a tendina Regata */}
-            <div>
-              <label className="text-[11px] font-semibold text-cyan-300 uppercase tracking-wider block mb-1.5">
-                Regata di Riferimento
-              </label>
-              <div className="relative">
-                <select
-                  value={selectedRegattaId}
-                  onChange={(e) => handleSelectRegatta(e.target.value)}
-                  className="w-full px-4 py-2.5 bg-white/5 hover:bg-white/10 border border-white/15 focus:border-cyan-400 focus:ring-2 focus:ring-cyan-400/20 rounded-xl text-white text-xs sm:text-sm transition outline-none cursor-pointer [&>option]:bg-slate-900 [&>option]:text-white shadow-inner appearance-none pr-10"
-                >
-                  {allRegattas.map((r) => (
-                    <option key={r.id} value={r.id}>
-                      {r.name} — [{r.status.toUpperCase()}]
-                    </option>
-                  ))}
-                </select>
-                <div className="pointer-events-none absolute inset-y-0 right-0 flex items-center px-3.5 text-blue-300/80">
-                  <svg className="h-4 w-4 fill-current" viewBox="0 0 20 20">
-                    <path d="M5.293 7.293a1 1 0 011.414 0L10 10.586l3.293-3.293a1 1 0 111.414 1.414l-4 4a1 1 0 01-1.414 0l-4-4a1 1 0 010-1.414z" />
-                  </svg>
-                </div>
-              </div>
-            </div>
-
-            {/* Elenco Prove Registrate */}
-            <div>
-              <label className="text-[11px] font-semibold text-cyan-300 uppercase tracking-wider block mb-1.5">
-                Prove Registrate
-              </label>
-              {loadingRaces ? (
-                <div className="py-8 flex flex-col items-center justify-center gap-2 text-slate-400 text-xs">
-                  <div className="animate-spin rounded-full h-6 w-6 border-b-2 border-cyan-400"></div>
-                  <span>Sincronizzazione prove in corso...</span>
-                </div>
-              ) : races.length === 0 ? (
-                <div className="p-5 rounded-2xl bg-white/[0.03] border border-dashed border-white/15 text-center text-xs text-slate-400 space-y-1">
-                  <p className="font-semibold text-slate-300">Nessuna prova configurata per questo evento.</p>
-                  <p className="text-[11px] text-slate-500">Premi il pulsante sottostante per inizializzare la Prova #1.</p>
-                </div>
-              ) : (
-                <div className="space-y-2.5 max-h-56 overflow-y-auto pr-1.5 custom-scrollbar">
-                  {races.map((race) => {
-                    const isCompleted = race.status?.toLowerCase() === 'completed';
-                    return (
-                      <div
-                        key={race.id}
-                        className="group flex items-center justify-between p-3.5 rounded-2xl bg-white/[0.04] hover:bg-white/[0.07] border border-white/10 hover:border-cyan-400/30 transition-all duration-200 shadow-sm"
-                      >
-                        <div className="flex items-center gap-2.5">
-                          <span className="font-bold text-sm text-white group-hover:text-cyan-200 transition-colors">
-                            Prova #{race.race_number}
-                          </span>
-                          <span className={`px-2.5 py-0.5 rounded-full text-[10px] font-semibold uppercase tracking-wider ${
-                            isCompleted 
-                              ? 'bg-emerald-500/15 text-emerald-300 border border-emerald-400/30'
-                              : 'bg-cyan-500/15 text-cyan-300 border border-cyan-400/30'
-                          }`}>
-                            {race.status || 'Pianificata'}
-                          </span>
-                        </div>
-
-                        {/* Azioni Prova: Apri Traguardo ed Elimina Cestino Animato */}
-                        <div className="flex items-center gap-2">
-                          <button
-                            onClick={() => {
-                              setShowFinishModal(false);
-                              navigate(`/races/${race.id}/arrivals`);
-                            }}
-                            className="px-3.5 py-2 bg-gradient-to-r from-cyan-500 to-blue-600 hover:from-cyan-400 hover:to-blue-500 text-white rounded-xl text-xs font-semibold shadow-md shadow-cyan-500/20 hover:shadow-cyan-500/30 hover:scale-[1.02] active:scale-[0.98] transition-all flex items-center gap-1.5 cursor-pointer"
-                          >
-                            <CameraIcon className="w-3.5 h-3.5" />
-                            <span>Apri Traguardo</span>
-                          </button>
-                          
-                          <AnimatedDeleteButton
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              handleDeleteRace(race.id, race.race_number);
-                            }}
-                            title={`Elimina Prova #${race.race_number}`}
-                          />
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
-              )}
-            </div>
-
-            {/* Azioni Modale */}
-            <div className="pt-3 border-t border-white/10 flex items-center gap-3">
-              <button
-                onClick={handleCreateAndOpenRace}
-                disabled={creatingRace || !selectedRegattaId}
-                className="flex-1 py-3 bg-gradient-to-r from-blue-600 to-cyan-600 hover:from-blue-500 hover:to-cyan-500 disabled:opacity-50 text-white rounded-xl text-xs font-bold transition-all shadow-lg shadow-blue-600/25 hover:shadow-blue-600/35 hover:scale-[1.01] active:scale-[0.99] flex items-center justify-center gap-2 cursor-pointer"
-              >
-                {creatingRace ? (
-                  <>
-                    <div className="animate-spin rounded-full h-3.5 w-3.5 border-b-2 border-white"></div>
-                    <span>Creazione in corso...</span>
-                  </>
-                ) : (
-                  <>
-                    <PlusIcon className="w-4 h-4" />
-                    <span>Avvia Nuova Prova (Prova #{nextCalculatedRaceNumber})</span>
-                  </>
-                )}
-              </button>
-              <button
-                onClick={() => setShowFinishModal(false)}
-                className="px-5 py-3 bg-white/5 hover:bg-white/10 text-slate-300 hover:text-white rounded-xl text-xs font-medium border border-white/10 transition-colors cursor-pointer"
-              >
-                Chiudi
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
     </div>
   );
 }
