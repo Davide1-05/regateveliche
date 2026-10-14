@@ -92,9 +92,14 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-UPLOAD_DIR = "uploads/avatars"
-os.makedirs(UPLOAD_DIR, exist_ok=True)
-app.mount("/static/avatars", StaticFiles(directory=UPLOAD_DIR), name="avatars")
+UPLOAD_DIR = "uploads"
+os.makedirs("uploads/avatars", exist_ok=True)
+os.makedirs("uploads/finish_photos", exist_ok=True)
+
+# Monta l'intera cartella uploads (gestisce sia gli avatar che le foto di arrivo)
+app.mount("/uploads", StaticFiles(directory=UPLOAD_DIR), name="uploads")
+# Mantiene la compatibilità anche se la rotta viene cercata su /static/avatars
+app.mount("/static/avatars", StaticFiles(directory="uploads/avatars"), name="avatars")
 
 DEFAULT_FEATURE_FLAGS: Dict[str, bool] = {
     "tactical_dashboard": False,
@@ -476,6 +481,7 @@ def reset_password(req: ResetPasswordRequest, db: Session = Depends(get_db)):
     return {"status": "success", "message": "Password aggiornata con successo!"}
 
 @app.get("/users/me", summary="Recupera Profilo Utente Attuale", tags=["Profilo Utente"])
+@app.get("/api/users/me", summary="Recupera Profilo Utente Attuale (API)", tags=["Profilo Utente"])
 def get_user_profile(current_user: User = Depends(get_current_user)):
     return {
         "id": str(current_user.id),
@@ -488,6 +494,7 @@ def get_user_profile(current_user: User = Depends(get_current_user)):
     }
 
 @app.patch("/users/me", summary="Aggiorna Profilo Utente", tags=["Profilo Utente"])
+@app.patch("/api/users/me", summary="Aggiorna Profilo Utente (API)", tags=["Profilo Utente"])
 def update_user_profile(
     data: UserProfileUpdate,
     current_user: User = Depends(get_current_user),
@@ -506,6 +513,7 @@ def update_user_profile(
     return get_user_profile(current_user)
 
 @app.post("/users/me/avatar", summary="Carica Avatar Utente", tags=["Profilo Utente"])
+@app.post("/api/users/me/avatar", summary="Carica Avatar Utente (API)", tags=["Profilo Utente"])
 def upload_user_avatar(
     file: UploadFile = File(...),
     current_user: User = Depends(get_current_user),
@@ -516,12 +524,12 @@ def upload_user_avatar(
 
     ext = file.filename.split(".")[-1]
     filename = f"avatar_{current_user.id}_{uuid.uuid4().hex[:8]}.{ext}"
-    file_path = os.path.join(UPLOAD_DIR, filename)
+    file_path = os.path.join("uploads", "avatars", filename)
 
     with open(file_path, "wb") as buffer:
         shutil.copyfileobj(file.file, buffer)
 
-    current_user.avatar_url = f"/static/avatars/{filename}"
+    current_user.avatar_url = f"/uploads/avatars/{filename}"
     db.add(current_user)
     db.commit()
     db.refresh(current_user)
