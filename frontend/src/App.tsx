@@ -14,7 +14,9 @@ import RegattaMapPage from './pages/RegattaMapPage'
 import RegattasPage from './pages/RegattasPage'
 import ClubsPage from './pages/ClubsPage'
 import ProtestsPage from './pages/ProtestsPage'
+import AssistenteGiuriaPage from './pages/AssistenteGiuriaPage'
 import { PluginProvider } from './config/featureFlags'
+import { clearSession } from './utils/session'
 
 const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://api.sail.local'
 
@@ -77,12 +79,7 @@ const useAuthInterceptor = () => {
 
         // Se la richiesta è già un tentativo di retry fallito, cancella la sessione e disconnetti
         if (originalRequest._retry) {
-          localStorage.removeItem('access_token')
-          localStorage.removeItem('refresh_token')
-          localStorage.removeItem('token_type')
-          localStorage.removeItem('user_role')
-          localStorage.removeItem('token')
-          localStorage.removeItem('user')
+          clearSession()
 
           if (!window.location.pathname.includes('/login')) {
             navigate('/login')
@@ -92,12 +89,7 @@ const useAuthInterceptor = () => {
 
         const refreshToken = localStorage.getItem('refresh_token')
         if (!refreshToken) {
-          localStorage.removeItem('access_token')
-          localStorage.removeItem('refresh_token')
-          localStorage.removeItem('token_type')
-          localStorage.removeItem('user_role')
-          localStorage.removeItem('token')
-          localStorage.removeItem('user')
+          clearSession()
 
           if (!window.location.pathname.includes('/login')) {
             navigate('/login')
@@ -145,13 +137,21 @@ const useAuthInterceptor = () => {
           processQueue(null, access_token)
           return axios(originalRequest)
         } catch (refreshErr) {
+          // I refresh token si usano una sola volta. Se nel frattempo un'altra scheda
+          // ha già rinnovato la sessione (localStorage è condiviso), il nostro token
+          // risulta consumato: usiamo quello nuovo invece di disconnettere l'utente.
+          const latestRefresh = localStorage.getItem('refresh_token')
+          const latestAccess = localStorage.getItem('access_token')
+          if (latestRefresh && latestRefresh !== refreshToken && latestAccess) {
+            processQueue(null, latestAccess)
+            if (originalRequest.headers) {
+              originalRequest.headers.Authorization = `Bearer ${latestAccess}`
+            }
+            return axios(originalRequest)
+          }
+
           processQueue(refreshErr, null)
-          localStorage.removeItem('access_token')
-          localStorage.removeItem('refresh_token')
-          localStorage.removeItem('token_type')
-          localStorage.removeItem('user_role')
-          localStorage.removeItem('token')
-          localStorage.removeItem('user')
+          clearSession()
 
           if (!window.location.pathname.includes('/login')) {
             navigate('/login')
@@ -204,6 +204,9 @@ function AppContent() {
       <Route path="/regattas/:regattaId/protests" element={<ProtestsPage />} />
 
       <Route path="/clubs" element={<ClubsPage />} />
+
+      {/* Assistente giuria (race_official, jury, admin) */}
+      <Route path="/assistente-giuria" element={<AssistenteGiuriaPage />} />
 
       {/* Rotta Profilo Utente */}
       <Route path="/profile" element={<ProfilePlaceholder />} />

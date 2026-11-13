@@ -2,6 +2,7 @@ import React, { useState, useRef, useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import { Link, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
+import { logout } from '../utils/session';
 
 export interface UserData {
   id?: string;
@@ -232,12 +233,7 @@ const UserProfileDrawer: React.FC<{ onLogout?: () => void }> = ({ onLogout }) =>
     if (onLogout) {
       onLogout();
     } else {
-      localStorage.removeItem('token');
-      localStorage.removeItem('access_token');
-      localStorage.removeItem('user');
-      localStorage.removeItem('user_role');
-      localStorage.removeItem('user_avatar');
-      navigate('/login');
+      logout().finally(() => navigate('/login'));
     }
   };
 

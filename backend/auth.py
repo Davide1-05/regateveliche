@@ -4,6 +4,7 @@ from datetime import datetime, timedelta
 from typing import Optional, Any
 import jwt
 import hashlib
+import uuid
 from passlib.context import CryptContext
 from fastapi import Depends, HTTPException, status
 from fastapi.security import OAuth2PasswordBearer
@@ -11,7 +12,7 @@ from sqlmodel import Session, select
 
 from backend.config import get_settings
 from backend.database import get_db
-from backend.models import User
+from backend.models import User, RefreshToken
 
 settings = get_settings()
 
@@ -52,11 +53,18 @@ def create_access_token(data: dict, expires_delta: Optional[timedelta] = None) -
     return jwt.encode(to_encode, settings.SECRET_KEY, algorithm=settings.JWT_ALGORITHM)
 
 
+REFRESH_TOKEN_DAYS = 7
+
+
 def create_refresh_token(data: dict) -> str:
-    """Create a long-lived JWT refresh token (7 days)."""
+    """Create a long-lived JWT refresh token (7 days).
+
+    Il jti casuale rende ogni token unico (serve per salvarne l'hash e revocarlo).
+    Per i login usare issue_refresh_token, che lo registra anche nel DB.
+    """
     to_encode = data.copy()
-    expire = datetime.utcnow() + timedelta(days=7)
-    to_encode.update({"exp": expire, "type": "refresh"})
+    expire = datetime.utcnow() + timedelta(days=REFRESH_TOKEN_DAYS)
+    to_encode.update({"exp": expire, "type": "refresh", "jti": uuid.uuid4().hex})
     return jwt.encode(to_encode, settings.SECRET_KEY, algorithm=settings.JWT_ALGORITHM)
 
 
@@ -81,33 +89,106 @@ def hash_refresh_token(token: str) -> str:
 
 
 # ============================================================================
+# REFRESH TOKEN: salvataggio, rotazione e revoca
+# Nel DB si salva solo l'hash: un token è valido solo finché la sua riga esiste.
+# ============================================================================
+
+def issue_refresh_token(db: Session, user_id: uuid.UUID) -> str:
+    """Crea un refresh token e ne registra l'hash (senza commit)."""
+    token = create_refresh_token({"sub": str(user_id)})
+    db.add(RefreshToken(
+        user_id=user_id,
+        token_hash=hash_refresh_token(token),
+        expires_at=datetime.utcnow() + timedelta(days=REFRESH_TOKEN_DAYS),
+    ))
+    return token
+
+
+def consume_refresh_token(db: Session, token: str) -> Optional[uuid.UUID]:
+    """
+    Valida un refresh token e lo elimina (rotazione: ogni token si usa una volta).
+    Restituisce l'id utente, oppure None se il token è scaduto, revocato o già usato.
+    """
+    payload = decode_token(token)
+    if not payload or payload.get("type") != "refresh" or "sub" not in payload:
+        return None
+    row = db.exec(
+        select(RefreshToken).where(RefreshToken.token_hash == hash_refresh_token(token))
+    ).first()
+    if row is None:
+        return None
+    db.delete(row)
+    if row.expires_at < datetime.utcnow():
+        return None
+    try:
+        user_id = uuid.UUID(str(payload["sub"]))
+    except (ValueError, TypeError):
+        return None
+    return user_id if user_id == row.user_id else None
+
+
+def revoke_refresh_token(db: Session, token: str) -> None:
+    """Revoca un singolo refresh token (logout da questo dispositivo)."""
+    row = db.exec(
+        select(RefreshToken).where(RefreshToken.token_hash == hash_refresh_token(token))
+    ).first()
+    if row is not None:
+        db.delete(row)
+
+
+def revoke_all_refresh_tokens(db: Session, user_id: uuid.UUID) -> None:
+    """Revoca tutte le sessioni dell'utente (es. dopo il cambio password)."""
+    for row in db.exec(select(RefreshToken).where(RefreshToken.user_id == user_id)).all():
+        db.delete(row)
+
+
+def purge_expired_refresh_tokens(db: Session) -> None:
+    """Elimina i token scaduti, così la tabella non cresce all'infinito."""
+    for row in db.exec(select(RefreshToken).where(RefreshToken.expires_at < datetime.utcnow())).all():
+        db.delete(row)
+
+
+# ============================================================================
 # PASSWORD RESET UTILITIES
 # ============================================================================
 
-def create_password_reset_token(email: str) -> str:
-    """Genera un token JWT dedicato al reset password (valido 20 minuti)."""
+def _password_fingerprint(hashed_password: str) -> str:
+    """Impronta dell'hash della password attuale: cambia appena la password cambia."""
+    return hashlib.sha256(hashed_password.encode("utf-8")).hexdigest()[:16]
+
+
+def create_password_reset_token(user: User) -> str:
+    """
+    Genera un token JWT dedicato al reset password (valido 20 minuti).
+    Contiene l'impronta della password attuale: dopo il primo utilizzo la password
+    cambia e il token non è più valido (monouso, senza tabelle aggiuntive).
+    """
     expire = datetime.utcnow() + timedelta(minutes=20)
     to_encode = {
-        "sub": email,
+        "sub": user.email,
         "type": "password_reset",
+        "pwd": _password_fingerprint(user.hashed_password),
         "exp": expire
     }
     return jwt.encode(to_encode, settings.SECRET_KEY, algorithm=settings.JWT_ALGORITHM)
 
 
-def verify_password_reset_token(token: str) -> Optional[str]:
-    """Valida il token di reset e restituisce l'email se valido e non scaduto."""
+def verify_password_reset_token(token: str, db: Session) -> Optional[User]:
+    """Valida il token di reset e restituisce l'utente se valido, non scaduto e non già usato."""
     try:
         payload = jwt.decode(
             token,
             settings.SECRET_KEY,
             algorithms=[settings.JWT_ALGORITHM]
         )
-        if payload.get("type") != "password_reset":
-            return None
-        return payload.get("sub")
     except (jwt.ExpiredSignatureError, jwt.InvalidTokenError):
         return None
+    if payload.get("type") != "password_reset" or not payload.get("sub"):
+        return None
+    user = db.exec(select(User).where(User.email == payload["sub"])).first()
+    if not user or payload.get("pwd") != _password_fingerprint(user.hashed_password):
+        return None
+    return user
 
 
 # ============================================================================

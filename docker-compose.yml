@@ -40,7 +40,7 @@ services:
     container_name: sail-mailcatcher
     ports:
       - "1080:1080"
-      - "2525:2525"
+      - "2525:1025"  # Mailcatcher riceve SMTP sulla 1025 dentro il container
     restart: always
 
   # FastAPI Backend
@@ -55,11 +55,19 @@ services:
       JWT_ALGORITHM: HS256
       ACCESS_TOKEN_EXPIRE_MINUTES: 30
       MAIL_SERVER: mailcatcher
-      MAIL_PORT: 2525
+      MAIL_PORT: 1025
+      FRONTEND_URL: http://sail.local
       MAIL_USE_TLS: false
+      # Assistente giuria: servizio sul computer host (fuori da Docker), porta 8090.
+      # Il token sta nel file .env (non versionato) e deve coincidere con SERVIZIO_TOKEN del servizio.
+      ASSISTENTE_URL: ${ASSISTENTE_URL:-http://host.docker.internal:8090}
+      ASSISTENTE_TOKEN: ${ASSISTENTE_TOKEN:-}
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     volumes:
       - ./backend:/app/backend
       - ./uploads:/app/uploads
+      - ./webapp:/app/webapp
     depends_on:
       postgres:
         condition: service_healthy

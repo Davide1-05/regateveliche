@@ -8,10 +8,14 @@ from typing import List, Optional, Dict, Any
 from fastapi import FastAPI, Depends, HTTPException, status, UploadFile, File, Query
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
+from fastapi import Request, BackgroundTasks
+from fastapi.concurrency import run_in_threadpool
+from fastapi.responses import RedirectResponse, HTMLResponse
+import jwt as pyjwt
 from pydantic import BaseModel, Field
 from sqlmodel import Session, select, SQLModel, Field as SQLField
 
-from backend.database import get_db, init_db
+from backend.database import get_db, init_db, engine
 from backend.config import get_settings
 from backend.auth import (
     create_access_token,
@@ -22,9 +26,23 @@ from backend.auth import (
     verify_password,
     create_password_reset_token,
     verify_password_reset_token,
+    issue_refresh_token,
+    consume_refresh_token,
+    revoke_refresh_token,
+    revoke_all_refresh_tokens,
+    purge_expired_refresh_tokens,
     require_role,
     require_admin
 )
+from backend.rate_limit import (
+    client_ip,
+    login_failures_by_account,
+    login_failures_by_ip,
+    password_reset_by_account,
+    password_reset_by_ip,
+)
+from backend.email_utils import send_email
+from sqlalchemy import func as sa_func
 from backend.models import (
     User,
     Registration,
@@ -100,6 +118,111 @@ os.makedirs("uploads/finish_photos", exist_ok=True)
 app.mount("/uploads", StaticFiles(directory=UPLOAD_DIR), name="uploads")
 # Mantiene la compatibilità anche se la rotta viene cercata su /static/avatars
 app.mount("/static/avatars", StaticFiles(directory="uploads/avatars"), name="avatars")
+
+# --- Web app statica esterna (solo admin) ---
+# Cartella configurabile via variabile d'ambiente WEBAPP_DIR (default: ./webapp).
+# I file vengono serviti su /webapp/ (index.html come pagina di ingresso).
+#
+# Accesso: il frontend chiede un ticket monouso di breve durata a
+# POST /api/webapp/ticket (solo admin), poi apre /webapp/login?ticket=...
+# che imposta un cookie HttpOnly limitato al percorso /webapp. Ogni richiesta
+# a /webapp/* verifica il cookie e che l'utente sia ancora admin nel DB.
+WEBAPP_DIR = os.getenv("WEBAPP_DIR", "webapp")
+WEBAPP_PREFIX = "/webapp"
+WEBAPP_COOKIE = "webapp_session"
+WEBAPP_TICKET_SECONDS = 60
+WEBAPP_SESSION_MINUTES = 60
+os.makedirs(WEBAPP_DIR, exist_ok=True)
+
+
+def _webapp_token(user_id: uuid.UUID, token_type: str, lifetime: datetime.timedelta) -> str:
+    payload = {
+        "sub": str(user_id),
+        "type": token_type,
+        "exp": datetime.datetime.utcnow() + lifetime,
+    }
+    return pyjwt.encode(payload, _settings.SECRET_KEY, algorithm=_settings.JWT_ALGORITHM)
+
+
+def _webapp_admin_from_token(token: Optional[str], token_type: str) -> Optional[User]:
+    """Restituisce l'utente se il token è valido, del tipo giusto e l'utente è admin."""
+    if not token:
+        return None
+    payload = decode_access_token(token)
+    if not payload or payload.get("type") != token_type or not payload.get("sub"):
+        return None
+    try:
+        user_id = uuid.UUID(str(payload["sub"]))
+    except ValueError:
+        return None
+    with Session(engine) as db:
+        user = db.get(User, user_id)
+    if not user or user.role != "admin":
+        return None
+    return user
+
+
+_WEBAPP_DENIED_HTML = """<!doctype html><html lang="it"><head><meta charset="utf-8">
+<title>Accesso negato</title></head><body style="font-family:sans-serif;padding:2rem">
+<h1>Accesso negato</h1><p>Questa web app è riservata agli amministratori.
+Aprila dal menu della piattaforma dopo aver effettuato l'accesso come admin.</p>
+</body></html>"""
+
+
+@app.middleware("http")
+async def protect_webapp(request: Request, call_next):
+    path = request.url.path
+    is_webapp = path == WEBAPP_PREFIX or path.startswith(f"{WEBAPP_PREFIX}/")
+    if is_webapp and path != f"{WEBAPP_PREFIX}/login":
+        cookie = request.cookies.get(WEBAPP_COOKIE)
+        user = await run_in_threadpool(_webapp_admin_from_token, cookie, "webapp_session")
+        if user is None:
+            return HTMLResponse(_WEBAPP_DENIED_HTML, status_code=403)
+    return await call_next(request)
+
+
+@app.post("/api/webapp/ticket", tags=["Web App"], summary="Ticket di accesso alla web app (solo admin)")
+def webapp_ticket(current_user: User = Depends(require_admin)):
+    ticket = _webapp_token(current_user.id, "webapp_ticket", datetime.timedelta(seconds=WEBAPP_TICKET_SECONDS))
+    return {"login_url": f"{WEBAPP_PREFIX}/login?ticket={ticket}", "expires_in": WEBAPP_TICKET_SECONDS}
+
+
+@app.get(f"{WEBAPP_PREFIX}/login", include_in_schema=False)
+def webapp_login(request: Request, ticket: str = ""):
+    user = _webapp_admin_from_token(ticket, "webapp_ticket")
+    if user is None:
+        return HTMLResponse(_WEBAPP_DENIED_HTML, status_code=403)
+    response = RedirectResponse(url=f"{WEBAPP_PREFIX}/", status_code=303)
+    response.set_cookie(
+        WEBAPP_COOKIE,
+        _webapp_token(user.id, "webapp_session", datetime.timedelta(minutes=WEBAPP_SESSION_MINUTES)),
+        max_age=WEBAPP_SESSION_MINUTES * 60,
+        path=WEBAPP_PREFIX,
+        httponly=True,
+        samesite="lax",
+        secure=request.url.scheme == "https",
+    )
+    return response
+
+
+@app.get(WEBAPP_PREFIX, include_in_schema=False)
+def webapp_redirect():
+    # Senza slash finale i percorsi relativi di CSS/JS della web app non si risolvono
+    return RedirectResponse(url=f"{WEBAPP_PREFIX}/")
+
+
+@app.get("/api/webapp/info", tags=["Web App"])
+def webapp_info(current_user: User = Depends(require_admin)):
+    """Stato della web app statica integrata (solo admin)."""
+    index_path = os.path.join(WEBAPP_DIR, "index.html")
+    return {
+        "url": f"{WEBAPP_PREFIX}/",
+        "directory": os.path.abspath(WEBAPP_DIR),
+        "installed": os.path.isfile(index_path),
+    }
+
+
+app.mount(WEBAPP_PREFIX, StaticFiles(directory=WEBAPP_DIR, html=True), name="webapp")
 
 DEFAULT_FEATURE_FLAGS: Dict[str, bool] = {
     "tactical_dashboard": False,
@@ -362,6 +485,23 @@ def _parse_datetime(val: Any) -> Optional[datetime.datetime]:
 # AUTH & PROFILE ENDPOINTS
 # ============================================================================
 
+def _token_response(db: Session, user: User) -> Dict[str, Any]:
+    """Access token + refresh token registrato nel DB (il chiamante fa commit)."""
+    access_token = create_access_token(data={
+        "sub": str(user.id),
+        "email": user.email,
+        "role": user.role,
+        "is_verified": user.is_verified
+    })
+    refresh_token = issue_refresh_token(db, user.id)
+    return {
+        "access_token": access_token,
+        "refresh_token": refresh_token,
+        "token_type": "bearer",
+        "role": user.role
+    }
+
+
 @app.post("/auth/register", summary="Registra Nuovo Utente", tags=["Autenticazione"])
 def register(user_data: UserCreate, db: Session = Depends(get_db)):
     existing_user = db.exec(select(User).where(User.email == user_data.email)).first()
@@ -376,107 +516,112 @@ def register(user_data: UserCreate, db: Session = Depends(get_db)):
         role="sailor"
     )
     db.add(new_user)
+    db.flush()
+
+    tokens = _token_response(db, new_user)
     db.commit()
-    db.refresh(new_user)
-
-    access_token = create_access_token(data={
-        "sub": str(new_user.id),
-        "email": new_user.email,
-        "role": new_user.role,
-        "is_verified": new_user.is_verified
-    })
-    refresh_token = create_refresh_token(data={"sub": str(new_user.id)})
-
-    return {
-        "id": new_user.id,
-        "email": new_user.email,
-        "access_token": access_token,
-        "refresh_token": refresh_token,
-        "token_type": "bearer",
-        "role": new_user.role
-    }
+    return {"id": new_user.id, "email": new_user.email, **tokens}
 
 @app.post("/auth/login", summary="Accesso Utente", tags=["Autenticazione"])
-def login(user_data: UserCreate, db: Session = Depends(get_db)):
+def login(user_data: UserCreate, request: Request, db: Session = Depends(get_db)):
+    ip = client_ip(request)
+    account_key = f"{user_data.email.strip().lower()}|{ip}"
+    login_failures_by_ip.check(ip)
+    login_failures_by_account.check(account_key)
+
     user = db.exec(select(User).where(User.email == user_data.email)).first()
-    if not user or not verify_password(user_data.password, user.hashed_password):
+    if (
+        not user
+        or not verify_password(user_data.password, user.hashed_password)
+        or not getattr(user, "is_active", True)
+    ):
+        login_failures_by_ip.hit(ip)
+        login_failures_by_account.hit(account_key)
         raise HTTPException(status_code=401, detail="Credenziali non valide")
 
-    access_token = create_access_token(data={
-        "sub": str(user.id),
-        "email": user.email,
-        "role": user.role,
-        "is_verified": user.is_verified
-    })
-    refresh_token = create_refresh_token(data={"sub": str(user.id)})
-
-    return {
-        "access_token": access_token,
-        "refresh_token": refresh_token,
-        "token_type": "bearer",
-        "role": user.role
-    }
+    login_failures_by_account.reset(account_key)
+    purge_expired_refresh_tokens(db)
+    tokens = _token_response(db, user)
+    db.commit()
+    return tokens
 
 @app.post("/auth/refresh", summary="Aggiorna Token di Accesso", tags=["Autenticazione"])
 def refresh_access_token(payload: RefreshTokenRequest, db: Session = Depends(get_db)):
-    token_data = decode_access_token(payload.refresh_token)
-    if not token_data or token_data.get("type") != "refresh" or "sub" not in token_data:
+    """
+    Rotazione: il refresh token usato viene eliminato e ne viene emesso uno nuovo.
+    Un token già usato, revocato (logout/cambio password) o scaduto viene rifiutato.
+    """
+    user_uuid = consume_refresh_token(db, payload.refresh_token)
+    if user_uuid is None:
+        db.commit()
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED, 
-            detail="Refresh token non valido o scaduto."
+            detail="Refresh token non valido, scaduto o revocato."
         )
-
-    user_id = token_data["sub"]
-    try:
-        user_uuid = uuid.UUID(str(user_id))
-    except (ValueError, TypeError):
-        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Token non valido.")
 
     user = db.exec(select(User).where(User.id == user_uuid)).first()
     if not user or not getattr(user, "is_active", True):
+        db.commit()
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED, 
             detail="Utente non trovato o disattivato."
         )
 
-    new_access_token = create_access_token(data={
-        "sub": str(user.id),
-        "email": user.email,
-        "role": user.role,
-        "is_verified": user.is_verified
-    })
-    new_refresh_token = create_refresh_token(data={"sub": str(user.id)})
+    tokens = _token_response(db, user)
+    db.commit()
+    return tokens
 
-    return {
-        "access_token": new_access_token,
-        "refresh_token": new_refresh_token,
-        "token_type": "bearer"
-    }
+@app.post("/auth/logout", summary="Disconnessione", tags=["Autenticazione"])
+def logout(payload: RefreshTokenRequest, db: Session = Depends(get_db)):
+    """Revoca il refresh token di questa sessione (risponde sempre 200)."""
+    revoke_refresh_token(db, payload.refresh_token)
+    db.commit()
+    return {"status": "success"}
+
+_FORGOT_PASSWORD_MESSAGE = "Se l'indirizzo email è registrato, riceverai a breve le istruzioni di recupero."
 
 @app.post("/auth/forgot-password", summary="Password Dimenticata", tags=["Autenticazione"])
-def forgot_password(req: ForgotPasswordRequest, db: Session = Depends(get_db)):
+def forgot_password(
+    req: ForgotPasswordRequest,
+    request: Request,
+    background_tasks: BackgroundTasks,
+    db: Session = Depends(get_db),
+):
     target_email = req.email.strip().lower()
-    user = db.exec(select(User).where(User.email == target_email)).first()
+    ip = client_ip(request)
+    password_reset_by_ip.check(ip)
+    password_reset_by_account.check(target_email)
+    password_reset_by_ip.hit(ip)
+    password_reset_by_account.hit(target_email)
+
+    user = db.exec(select(User).where(sa_func.lower(User.email) == target_email)).first()
     if not user:
-        return {"message": "Se l'indirizzo email è registrato, riceverai a breve le istruzioni di recupero."}
+        # stessa risposta: non si rivela se l'email esiste
+        return {"message": _FORGOT_PASSWORD_MESSAGE}
 
-    reset_token = create_password_reset_token(user.email)
-    print(f"🔗 LINK DI RESET PASSWORD: http://sail.local/reset-password?token={reset_token}", flush=True)
-
-    return {"message": "Se l'indirizzo email è registrato, riceverai a breve le istruzioni di recupero."}
+    reset_token = create_password_reset_token(user)
+    reset_link = f"{_settings.FRONTEND_URL.rstrip('/')}/reset-password?token={reset_token}"
+    background_tasks.add_task(
+        send_email,
+        user.email,
+        "Recupero password - Sail Platform",
+        "Ciao,\n\n"
+        "abbiamo ricevuto una richiesta di reimpostazione della password.\n"
+        f"Apri questo link entro 20 minuti per sceglierne una nuova:\n\n{reset_link}\n\n"
+        "Il link funziona una sola volta. Se non hai fatto tu la richiesta, ignora questa email.\n",
+    )
+    return {"message": _FORGOT_PASSWORD_MESSAGE}
 
 @app.post("/auth/reset-password", summary="Reimposta Password", tags=["Autenticazione"])
 def reset_password(req: ResetPasswordRequest, db: Session = Depends(get_db)):
-    email = verify_password_reset_token(req.token)
-    if not email:
-        raise HTTPException(status_code=400, detail="Il link di recupero è scaduto o non valido.")
-
-    user = db.exec(select(User).where(User.email == email)).first()
+    user = verify_password_reset_token(req.token, db)
     if not user:
-        raise HTTPException(status_code=404, detail="Utente non trovato.")
+        raise HTTPException(status_code=400, detail="Il link di recupero è scaduto, già usato o non valido.")
 
     user.hashed_password = hash_password(req.new_password)
     db.add(user)
+    # chi aveva rubato la sessione viene disconnesso ovunque
+    revoke_all_refresh_tokens(db, user.id)
     db.commit()
     return {"status": "success", "message": "Password aggiornata con successo!"}
 
@@ -540,54 +685,119 @@ def upload_user_avatar(
 # REGISTRAZIONE, EQUIPAGGIO E PAGAMENTI
 # ============================================================================
 
-@app.post("/registrations", summary="Registra Barca per Regata", tags=["Iscrizioni"])
-def create_registration(
-    reg: RegistrationCreate, 
-    current_user: User = Depends(get_current_user), 
-    db: Session = Depends(get_db)
-):
-    regatta = db.exec(select(Regatta).where(Regatta.id == reg.regatta_id)).first()
+STAFF_ROLES = ["admin", "club_manager", "race_official"]
+
+
+def _normalize_sail_number(value: Optional[str]) -> str:
+    """'ita 9090', 'ITA-9090' e 'ITA9090' sono lo stesso numero velico."""
+    return "".join(ch for ch in (value or "").upper() if ch.isalnum())
+
+
+def _lock_regatta(db: Session, regatta_id: Any) -> Regatta:
+    """
+    Legge la regata bloccandone la riga (SELECT ... FOR UPDATE) fino al commit.
+    Così due iscrizioni contemporanee alla stessa regata vengono serializzate e
+    i controlli su posti disponibili e duplicati non possono essere aggirati.
+    """
+    try:
+        regatta_uuid = uuid.UUID(str(regatta_id))
+    except (ValueError, TypeError):
+        raise HTTPException(status_code=400, detail="Identificativo regata non valido")
+    regatta = db.exec(
+        select(Regatta).where(Regatta.id == regatta_uuid).with_for_update()
+    ).first()
     if not regatta:
         raise HTTPException(status_code=404, detail="Regata non trovata")
+    return regatta
+
+
+def _add_registration(
+    db: Session,
+    regatta: Regatta,
+    user: User,
+    data: Dict[str, Any],
+    payment_status: str,
+) -> Registration:
+    """
+    Crea iscrizione + equipaggio SENZA fare commit (lo fa il chiamante, in un'unica
+    transazione). La regata deve essere già stata bloccata con _lock_regatta.
+    """
+    sail_number = (data.get("sail_number") or "").strip()
+    if not _normalize_sail_number(sail_number):
+        raise HTTPException(status_code=400, detail="Numero velico obbligatorio")
 
     existing_entries = db.exec(
-        select(Registration).where(Registration.regatta_id == reg.regatta_id)
+        select(Registration).where(Registration.regatta_id == regatta.id)
     ).all()
+
+    target = _normalize_sail_number(sail_number)
+    if any(_normalize_sail_number(r.sail_number) == target for r in existing_entries):
+        raise HTTPException(
+            status_code=409,
+            detail=f"La barca {sail_number} risulta già iscritta a questa regata."
+        )
 
     if regatta.max_boats is not None and len(existing_entries) >= regatta.max_boats:
         raise HTTPException(
-            status_code=400, 
+            status_code=400,
             detail=f"Numero massimo di barche iscritte raggiunto ({regatta.max_boats}/{regatta.max_boats} max)."
         )
 
     new_reg = Registration(
-        regatta_id=reg.regatta_id,
-        user_id=current_user.id,
-        boat_class=reg.boat_class,
-        hull_number=reg.hull_number,
-        sail_number=reg.sail_number,
-        skipper_name=reg.skipper_name,
-        crew_names=reg.crew_names,
-        signature_hash=reg.signature_hash,
-        status="confirmed"
+        regatta_id=regatta.id,
+        user_id=user.id,
+        boat_class=data.get("boat_class"),
+        hull_number=data.get("hull_number"),
+        sail_number=sail_number,
+        skipper_name=data.get("skipper_name"),
+        crew_names=data.get("crew_names"),
+        signature_hash=data.get("signature_hash") or "pendingsig",
+        registration_fee=regatta.entry_fee or 0.0,
+        payment_status=payment_status,
+        status="confirmed",
     )
     db.add(new_reg)
+    db.flush()  # assegna l'id senza chiudere la transazione
+
+    for member in data.get("crew_members") or []:
+        db.add(CrewMember(
+            registration_id=new_reg.id,
+            full_name=member.get("name"),
+            email=member.get("email"),
+            phone=member.get("phone"),
+            role=member.get("role") or "crew",
+            status="confirmed",
+        ))
+    return new_reg
+
+
+@app.post("/registrations", summary="Registra Barca per Regata", tags=["Iscrizioni"])
+def create_registration(
+    reg: RegistrationCreate,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db)
+):
+    """
+    Iscrizione diretta, senza pagamento. Consentita solo per regate gratuite;
+    lo staff può iscrivere barche anche a regate a pagamento (quota da incassare).
+    Le iscrizioni a pagamento degli utenti passano da POST /payments.
+    """
+    regatta = _lock_regatta(db, reg.regatta_id)
+    fee = regatta.entry_fee or 0.0
+    is_staff = current_user.role in STAFF_ROLES
+
+    if fee > 0 and not is_staff:
+        raise HTTPException(
+            status_code=402,
+            detail="Questa regata prevede una quota di iscrizione: completa l'iscrizione dalla pagina di pagamento."
+        )
+
+    new_reg = _add_registration(
+        db, regatta, current_user, reg.dict(),
+        payment_status="completed" if fee <= 0 else "pending",
+    )
     db.commit()
     db.refresh(new_reg)
-
-    if reg.crew_members:
-        for member in reg.crew_members:
-            crew = CrewMember(
-                registration_id=new_reg.id,
-                full_name=member.name,
-                email=member.email,
-                phone=member.phone,
-                role=member.role,
-                status="confirmed"
-            )
-            db.add(crew)
-        db.commit()
-
     return new_reg
 
 @app.delete(
@@ -611,9 +821,18 @@ def delete_registration(
 
 @app.get("/registrations/regatta/{regatta_id}/entries", summary="Ottieni Iscrizioni Regata", tags=["Iscrizioni"])
 def get_regatta_entries(regatta_id: uuid.UUID, current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    """
+    Elenco iscritti. Email e telefono dell'equipaggio (dati personali) sono
+    visibili solo allo staff e a chi ha fatto l'iscrizione; agli altri utenti
+    arrivano come null. Il campo is_mine indica se l'utente corrente è il
+    titolare dell'iscrizione o fa parte dell'equipaggio.
+    """
     registrations = db.exec(
         select(Registration).where(Registration.regatta_id == regatta_id)
     ).all()
+
+    is_staff = current_user.role in STAFF_ROLES
+    my_email = (current_user.email or "").strip().lower()
 
     entries = []
     for r in registrations:
@@ -621,7 +840,14 @@ def get_regatta_entries(regatta_id: uuid.UUID, current_user: User = Depends(get_
             select(CrewMember).where(CrewMember.registration_id == r.id)
         ).all()
 
+        is_owner = r.user_id == current_user.id
+        is_mine = is_owner or any(
+            (c.email or "").strip().lower() == my_email for c in crew_list
+        )
+        show_contacts = is_staff or is_owner
+
         entries.append({
+            "is_mine": is_mine,
             "id": str(r.id),
             "sail_number": r.sail_number,
             "boat_class": r.boat_class,
@@ -634,8 +860,8 @@ def get_regatta_entries(regatta_id: uuid.UUID, current_user: User = Depends(get_
                 {
                     "id": str(c.id),
                     "name": c.full_name,
-                    "email": c.email,
-                    "phone": c.phone,
+                    "email": c.email if show_contacts else None,
+                    "phone": c.phone if show_contacts else None,
                     "role": c.role,
                     "status": c.status
                 } for c in crew_list
@@ -658,73 +884,58 @@ def process_payment(
     current_user: User = Depends(get_current_user), 
     db: Session = Depends(get_db)
 ):
+    """
+    Registra il pagamento e, se presente registration_data, crea l'iscrizione
+    nella stessa transazione del DB (o tutto o niente).
+
+    L'importo è sempre la quota della regata letta dal DB: quello inviato dal
+    browser viene ignorato.
+    NB: il pagamento con carta/Apple Pay/Google Pay è ancora SIMULATO (nessun
+    gateway reale): va sostituito con Stripe + webhook (punto 1.1 dell'analisi).
+    """
+    method = payment.payment_method
+    regatta = None
+    if payment.registration_data:
+        regatta = _lock_regatta(db, payment.registration_data.get("regatta_id"))
+        amount = regatta.entry_fee or 0.0
+    else:
+        amount = payment.amount
+
+    if amount <= 0:
+        method = "free"
+        payment_status = "completed"
+    elif method == "free":
+        raise HTTPException(status_code=400, detail="Questa regata non è gratuita.")
+    elif method == "cash_on_delivery":
+        payment_status = "pending"  # da incassare in segreteria
+    else:
+        payment_status = "completed"  # simulato, vedi docstring
+
     transaction = PaymentTransaction(
         user_id=current_user.id,
-        amount=payment.amount,
-        payment_method=payment.payment_method,
-        status="success",
+        amount=amount,
+        payment_method=method,
+        status="success" if payment_status == "completed" else "pending",
         transaction_date=datetime.datetime.utcnow()
     )
+
+    new_reg = None
+    if regatta is not None:
+        new_reg = _add_registration(
+            db, regatta, current_user, payment.registration_data, payment_status
+        )
+        transaction.registration_id = new_reg.id
+
     db.add(transaction)
     db.commit()
     db.refresh(transaction)
 
-    created_registration_id = None
-
-    if payment.registration_data:
-        reg_data = payment.registration_data
-        regatta = db.exec(select(Regatta).where(Regatta.id == reg_data.get("regatta_id"))).first()
-        
-        if regatta:
-            existing_entries = db.exec(
-                select(Registration).where(Registration.regatta_id == regatta.id)
-            ).all()
-
-            if regatta.max_boats is not None and len(existing_entries) >= regatta.max_boats:
-                raise HTTPException(
-                    status_code=400, 
-                    detail=f"Numero massimo di barche iscritte raggiunto ({regatta.max_boats}/{regatta.max_boats} max)."
-                )
-
-            new_reg = Registration(
-                regatta_id=regatta.id,
-                user_id=current_user.id,
-                boat_class=reg_data.get("boat_class"),
-                hull_number=reg_data.get("hull_number"),
-                sail_number=reg_data.get("sail_number"),
-                skipper_name=reg_data.get("skipper_name"),
-                crew_names=reg_data.get("crew_names"),
-                signature_hash=reg_data.get("signature_hash", "pendingsig"),
-                registration_fee=payment.amount,
-                payment_status="completed" if payment.amount > 0 or payment.payment_method in ["free", "cash_on_delivery"] else "pending",
-                status="confirmed"
-            )
-            db.add(new_reg)
-            db.commit()
-            db.refresh(new_reg)
-            created_registration_id = str(new_reg.id)
-
-            crew_members = reg_data.get("crew_members", [])
-            for member in crew_members:
-                crew = CrewMember(
-                    registration_id=new_reg.id,
-                    full_name=member.get("name"),
-                    email=member.get("email"),
-                    phone=member.get("phone"),
-                    role=member.get("role", "crew"),
-                    status="confirmed"
-                )
-                db.add(crew)
-            db.commit()
-
-            transaction.registration_id = new_reg.id
-            db.add(transaction)
-            db.commit()
-
     return {
-        "status": "success", 
+        "status": "success",
         "transaction_id": str(transaction.id),
-        "registration_id": created_registration_id
+        "registration_id": str(new_reg.id) if new_reg else None,
+        "amount": amount,
+        "payment_status": payment_status,
     }
 
 # ============================================================================
@@ -1363,6 +1574,10 @@ def delete_mark(
 from backend.api.dashboard_api import register_dashboard_routes
 
 register_dashboard_routes(app)
+
+from backend.api.assistente_giuria_api import register_assistente_giuria_routes
+
+register_assistente_giuria_routes(app)
 
 if __name__ == "__main__":
     import uvicorn

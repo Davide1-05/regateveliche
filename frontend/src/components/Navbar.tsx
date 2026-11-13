@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import LanguageSwitcher from './LanguageSwitcher';
 import UserProfileDrawer from './UserProfileDrawer';
+import WebappLink from './WebappLink';
 
 interface NavbarProps {
   showLogout?: boolean;
@@ -28,7 +29,9 @@ const Navbar: React.FC<NavbarProps> = () => {
           <Link to="/map" className="text-blue-100 hover:text-cyan-300 transition-colors">
             {t('dashboard.regattaMap')}
           </Link>
-          
+          {/* Web app statica servita dal backend su /webapp/ (solo admin) */}
+          <WebappLink className="text-blue-100 hover:text-cyan-300 transition-colors" />
+
           {/* Language Switcher */}
           <LanguageSwitcher />
           

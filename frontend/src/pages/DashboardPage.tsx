@@ -6,6 +6,9 @@ import backgroundImg from '../images/background.png';
 import LanguageSwitcher from '../components/LanguageSwitcher';
 import { useDashboardStats } from '../hooks/useDashboardStats';
 import UserProfileDrawer from '../components/UserProfileDrawer';
+import WebappLink, { isWebappAdmin } from '../components/WebappLink';
+import { logout } from '../utils/session';
+import { canUseJuryAssistant } from '../utils/roles';
 import { 
   BoatIcon, 
   RegattaFlagIcon, 
@@ -13,8 +16,9 @@ import {
   ClubIcon, 
   MapTrackIcon, 
   JuryScaleIcon as JuryScalesIcon, 
-  TrophyIcon, 
-  PlusIcon 
+  TrophyIcon,
+  PlusIcon,
+  CameraIcon
 } from '../components/common/DashboardIcons';
 
 const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://api.sail.local';
@@ -61,12 +65,8 @@ function DashboardPage() {
     fetchCompletedRegattas();
   }, []);
 
-  const handleLogout = () => {
-    localStorage.removeItem('access_token');
-    localStorage.removeItem('token_type');
-    localStorage.removeItem('user_role');
-    localStorage.removeItem('token');
-    localStorage.removeItem('user');
+  const handleLogout = async () => {
+    await logout();
     window.location.href = '/login';
   };
 
@@ -108,7 +108,13 @@ function DashboardPage() {
               <Link to="/map" className="text-blue-100 hover:text-cyan-300 transition-colors font-medium text-sm">
                 {t('dashboard.regattaMap')}
               </Link>
-              
+              <WebappLink className="text-blue-100 hover:text-cyan-300 transition-colors font-medium text-sm cursor-pointer" />
+              {canUseJuryAssistant() && (
+                <Link to="/assistente-giuria" className="text-blue-100 hover:text-cyan-300 transition-colors font-medium text-sm">
+                  {t('juryAssistant.menuLabel')}
+                </Link>
+              )}
+
               <LanguageSwitcher />
               
               <div className="flex items-center gap-3 pl-4 border-l border-white/20">
@@ -214,7 +220,7 @@ function DashboardPage() {
               {t('dashboard.quickActions')}
             </h3>
             
-            <div className="grid md:grid-cols-3 gap-4">
+            <div className={`grid gap-4 ${isWebappAdmin() ? 'md:grid-cols-2 lg:grid-cols-4' : 'md:grid-cols-3'}`}>
               {/* Card 1: Regate */}
               {isAdmin ? (
                 <Link to="/regattas" className="flex items-center gap-4 p-4 bg-white/5 border border-white/10 rounded-xl hover:bg-white/10 hover:border-cyan-400/30 transition-all group">
@@ -271,6 +277,17 @@ function DashboardPage() {
                   <p className="text-xs text-blue-200/80 mt-0.5">{t('dashboard.gpsTracking')}</p>
                 </div>
               </Link>
+
+              {/* Card 4: RegattaScan (solo admin) */}
+              <WebappLink className="flex items-center gap-4 p-4 bg-white/5 border border-white/10 rounded-xl hover:bg-white/10 hover:border-cyan-400/30 transition-all group text-left cursor-pointer">
+                <div className="w-11 h-11 rounded-lg bg-emerald-500/15 border border-emerald-400/20 flex items-center justify-center text-emerald-300 group-hover:scale-105 transition-transform">
+                  <CameraIcon className="w-5 h-5" />
+                </div>
+                <div>
+                  <p className="font-semibold text-white text-sm">RegattaScan</p>
+                  <p className="text-xs text-blue-200/80 mt-0.5">{t('webapp.description', 'Riconoscimento numeri velici da foto')}</p>
+                </div>
+              </WebappLink>
             </div>
           </section>
 

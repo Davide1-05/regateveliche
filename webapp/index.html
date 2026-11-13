@@ -1,0 +1,358 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>RegattaScan</title>
+  <!-- libreria usata da pipeline.js per far girare il modello OCR nel browser -->
+  <script src="https://cdn.jsdelivr.net/npm/onnxruntime-web@1.17.1/dist/ort.min.js"></script>
+  <style>
+    body {
+      font-family: Arial, Helvetica, sans-serif;
+      background-color: #eef2f5;
+      margin: 0;
+    }
+    header {
+      background-color: #1d4e89;
+      color: white;
+      padding: 10px 0;
+    }
+    header h1 { margin: 0; font-size: 24px; }
+    header p { margin: 4px 0 0 0; font-size: 13px; }
+
+    /* stessa colonna centrale per il titolo e per i riquadri */
+    .contenitore {
+      max-width: 800px;
+      margin: 0 auto;
+      padding: 0 10px;
+    }
+    .box {
+      background-color: white;
+      border: 1px solid #ccc;
+      padding: 15px;
+      margin: 15px 0;
+    }
+    .box h2 { margin-top: 0; font-size: 18px; color: #1d4e89; }
+
+    /* riquadro della foto: durante il riconoscimento ci compare sopra la scritta */
+    #area-foto {
+      position: relative;
+      height: 260px;
+      border: 2px dashed #aab7c4;
+      background-color: #f8fafb;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      color: #777;
+    }
+    #anteprima {
+      display: none;
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+    }
+    #caricamento {
+      display: none;
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      background-color: rgba(255, 255, 255, 0.8);
+      align-items: center;
+      justify-content: center;
+      color: #1d4e89;
+      font-weight: bold;
+    }
+    button {
+      background-color: #1d4e89;
+      color: white;
+      border: none;
+      padding: 8px 12px;
+      margin: 5px 5px 0 0;
+      cursor: pointer;
+    }
+    button:disabled { background-color: #999; cursor: default; }
+    .rosso { background-color: #c0392b; }
+    input[type="text"] { padding: 6px; font-size: 16px; }
+    #numero { text-transform: uppercase; }
+
+    table { width: 100%; border-collapse: collapse; margin-top: 10px; }
+    th, td { border: 1px solid #ccc; padding: 6px; text-align: left; }
+    th { background-color: #1d4e89; color: white; }
+    td button { margin: 0; padding: 4px 8px; }
+    .vuoto { text-align: center; color: #888; }
+    .scorri { overflow-x: auto; } /* sul telefono la tabella scorre di lato */
+
+    /* messaggio che compare in basso a destra */
+    #messaggio {
+      display: none;
+      position: fixed;
+      bottom: 20px;
+      right: 20px;
+      padding: 10px 15px;
+      color: white;
+    }
+    #messaggio.ok { background-color: #2e7d32; }
+    #messaggio.errore { background-color: #c0392b; }
+    #messaggio.info { background-color: #555; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="contenitore">
+      <h1>RegattaScan</h1>
+      <p>Riconoscimento dei numeri velici dalle foto delle vele</p>
+    </div>
+  </header>
+
+  <main class="contenitore">
+    <div class="box">
+      <h2>1. Foto della vela</h2>
+      <div id="area-foto">
+        <p id="testo-area">Qui comparirà la foto della vela</p>
+        <img id="anteprima" alt="Foto della vela">
+        <div id="caricamento">Riconoscimento in corso...</div>
+      </div>
+      <input type="file" id="input-file" accept="image/*" hidden>
+      <input type="file" id="input-camera" accept="image/*" capture="environment" hidden>
+      <button id="btn-carica">Carica foto</button>
+      <button id="btn-fotocamera">Scatta foto</button>
+      <button id="btn-riconosci" disabled>Riconosci numero</button>
+    </div>
+
+    <div class="box">
+      <h2>2. Dati</h2>
+      <form id="form-record">
+        <label for="numero">Numero velico:</label>
+        <input type="text" id="numero" placeholder="Es. ITA 12345" required>
+        <p>Classe: <b id="classe">-</b></p>
+        <p>Nazione: <b id="nazione">-</b></p>
+        <button type="submit" id="btn-salva" disabled>Salva nel registro</button>
+      </form>
+    </div>
+
+    <div class="box">
+      <h2>3. Registro</h2>
+      <input type="text" id="cerca" placeholder="Cerca nel registro">
+      <button id="btn-csv">CSV</button>
+      <button id="btn-json">JSON</button>
+      <button id="btn-svuota" class="rosso">Svuota</button>
+      <div class="scorri">
+        <table>
+          <thead>
+            <tr><th>Numero</th><th>Classe</th><th>Nazione</th><th>Data</th><th></th></tr>
+          </thead>
+          <tbody id="tabella"></tbody>
+        </table>
+      </div>
+    </div>
+  </main>
+
+  <div id="messaggio"></div>
+
+  <script type="module">
+    import { recognizeSailNumbers } from './pipeline.js';
+    import { ricavaNazione } from './nazioni.js';
+
+    const CLASSI = ['C420', 'ILCA', 'OPTIMIST', '470', '29ER', '49ER', 'TNOVA', 'EFG', 'NAERA'];
+
+    const inputFile = document.getElementById('input-file');
+    const inputCamera = document.getElementById('input-camera');
+    const testoArea = document.getElementById('testo-area');
+    const anteprima = document.getElementById('anteprima');
+    const caricamento = document.getElementById('caricamento');
+    const btnRiconosci = document.getElementById('btn-riconosci');
+
+    const inputNumero = document.getElementById('numero');
+    const testoClasse = document.getElementById('classe');
+    const testoNazione = document.getElementById('nazione');
+    const btnSalva = document.getElementById('btn-salva');
+
+    const inputCerca = document.getElementById('cerca');
+    const tabella = document.getElementById('tabella');
+    const messaggio = document.getElementById('messaggio');
+
+    // il registro resta nel browser anche se chiudo la pagina
+    let registro = JSON.parse(localStorage.getItem('registro_vele')) || [];
+    let foto = null;
+    let timerMessaggio = null;
+
+    function trovaClasse(numero) {
+      const parole = numero.toUpperCase().split(' ');
+      return parole.find(p => CLASSI.includes(p)) || 'non riconosciuta';
+    }
+
+    function trovaNazione(numero) {
+      const naz = ricavaNazione(numero);
+      return naz ? naz.code + ' - ' + naz.name : 'non riconosciuta';
+    }
+
+    function aggiornaDati() {
+      const numero = inputNumero.value.trim();
+      testoClasse.textContent = numero ? trovaClasse(numero) : '-';
+      testoNazione.textContent = numero ? trovaNazione(numero) : '-';
+      btnSalva.disabled = !numero;
+    }
+
+    function salvaRegistro() {
+      localStorage.setItem('registro_vele', JSON.stringify(registro));
+    }
+
+    // tipo: 'ok', 'errore' o 'info' (cambia il colore)
+    function mostraMessaggio(testo, tipo) {
+      messaggio.textContent = testo;
+      messaggio.className = tipo;
+      messaggio.style.display = 'block';
+      clearTimeout(timerMessaggio);
+      timerMessaggio = setTimeout(() => {
+        messaggio.style.display = 'none';
+      }, 3000);
+    }
+
+    function mostraTabella() {
+      tabella.innerHTML = '';
+      const filtro = inputCerca.value.trim().toLowerCase();
+      const visibili = registro.filter(r =>
+        (r.numero + ' ' + r.classe + ' ' + r.nazione).toLowerCase().includes(filtro)
+      );
+
+      if (visibili.length === 0) {
+        const cella = tabella.insertRow().insertCell();
+        cella.colSpan = 5;
+        cella.className = 'vuoto';
+        if (registro.length === 0) {
+          cella.textContent = 'Nessun record salvato. Carica una foto per iniziare.';
+        } else {
+          cella.textContent = 'Nessun risultato trovato';
+        }
+        return;
+      }
+
+      for (const r of visibili) {
+        const riga = tabella.insertRow();
+        riga.insertCell().textContent = r.numero;
+        riga.insertCell().textContent = r.classe;
+        riga.insertCell().textContent = r.nazione;
+        riga.insertCell().textContent = r.data;
+
+        const btnElimina = document.createElement('button');
+        btnElimina.textContent = 'Elimina';
+        btnElimina.className = 'rosso';
+        btnElimina.addEventListener('click', () => {
+          registro.splice(registro.indexOf(r), 1);
+          salvaRegistro();
+          mostraTabella();
+          mostraMessaggio('Record eliminato.', 'info');
+        });
+        riga.insertCell().appendChild(btnElimina);
+      }
+    }
+
+    function caricaFoto(file) {
+      if (!file) return;
+      if (!file.type.startsWith('image/')) {
+        mostraMessaggio('Seleziona un file immagine valido.', 'errore');
+        return;
+      }
+      foto = file;
+      anteprima.src = URL.createObjectURL(file);
+      anteprima.style.display = 'block';
+      testoArea.style.display = 'none';
+      btnRiconosci.disabled = false;
+      mostraMessaggio('Foto caricata.', 'ok');
+    }
+
+    // i due input file sono nascosti, i pulsanti li "cliccano"
+    document.getElementById('btn-carica').addEventListener('click', () => inputFile.click());
+    document.getElementById('btn-fotocamera').addEventListener('click', () => inputCamera.click());
+    inputFile.addEventListener('change', () => caricaFoto(inputFile.files[0]));
+    inputCamera.addEventListener('change', () => caricaFoto(inputCamera.files[0]));
+
+    // OCR con pipeline.js: mentre lavora, sopra la foto compare la scritta
+    btnRiconosci.addEventListener('click', async () => {
+      caricamento.style.display = 'flex';
+      btnRiconosci.disabled = true;
+      try {
+        const risultato = await recognizeSailNumbers(foto);
+        if (risultato.tokens.length > 0) {
+          inputNumero.value = risultato.text;
+          mostraMessaggio('Letto: ' + risultato.text, 'ok');
+        } else {
+          inputNumero.value = '';
+          mostraMessaggio('Nessun numero riconosciuto, scrivilo a mano.', 'errore');
+        }
+        aggiornaDati();
+      } catch (errore) {
+        console.error(errore);
+        mostraMessaggio('Errore nel riconoscimento. La pagina va aperta da un server (http://).', 'errore');
+      }
+      caricamento.style.display = 'none';
+      btnRiconosci.disabled = false;
+    });
+
+    // se correggo il numero a mano, classe e nazione si aggiornano
+    inputNumero.addEventListener('input', aggiornaDati);
+
+    // uso il submit del form così si può salvare anche premendo Invio
+    document.getElementById('form-record').addEventListener('submit', (e) => {
+      e.preventDefault();
+      // qui il numero non è mai vuoto: con il campo vuoto il pulsante Salva è disabilitato
+      const numero = inputNumero.value.trim().toUpperCase();
+
+      registro.unshift({
+        numero: numero,
+        classe: trovaClasse(numero),
+        nazione: trovaNazione(numero),
+        data: new Date().toLocaleString('it-IT')
+      });
+      salvaRegistro();
+
+      mostraTabella();
+      mostraMessaggio('Record salvato.', 'ok');
+      inputNumero.value = '';
+      aggiornaDati();
+    });
+
+    inputCerca.addEventListener('input', mostraTabella);
+
+    function scaricaFile(contenuto, nomeFile, tipo) {
+      if (registro.length === 0) {
+        mostraMessaggio('Nessun dato da esportare.', 'errore');
+        return;
+      }
+      const link = document.createElement('a');
+      link.href = URL.createObjectURL(new Blob([contenuto], { type: tipo }));
+      link.download = nomeFile;
+      link.click();
+      mostraMessaggio(nomeFile + ' scaricato.', 'ok');
+    }
+
+    // uso ; perché la data contiene una virgola e Excel in italiano usa ;
+    document.getElementById('btn-csv').addEventListener('click', () => {
+      let csv = 'Numero;Classe;Nazione;Data\n';
+      for (const r of registro) {
+        csv += r.numero + ';' + r.classe + ';' + r.nazione + ';' + r.data + '\n';
+      }
+      scaricaFile(csv, 'registro_regata.csv', 'text/csv');
+    });
+
+    document.getElementById('btn-json').addEventListener('click', () => {
+      scaricaFile(JSON.stringify(registro, null, 2), 'registro_regata.json', 'application/json');
+    });
+
+    document.getElementById('btn-svuota').addEventListener('click', () => {
+      if (registro.length === 0) return;
+      if (confirm('Cancellare tutto il registro?')) {
+        registro = [];
+        salvaRegistro();
+        mostraTabella();
+        mostraMessaggio('Registro svuotato.', 'info');
+      }
+    });
+
+    mostraTabella();
+  </script>
+</body>
+</html>

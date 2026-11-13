@@ -2,6 +2,7 @@ import { Link } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import backgroundImg from '../images/background.png'
 import LanguageSwitcher from '../components/LanguageSwitcher'
+import WebappLink, { isWebappAdmin } from '../components/WebappLink'
 //questa pagina è la home page dell'applicazione, che mostra un'immagine di sfondo con un overlay, una sezione hero con titolo e sottotitolo, alcune schede delle funzionalità principali e un footer. La visualizzazione della scheda "Tactical Analysis" dipende dallo stato del plugin "tactical_dashboard".
 function HomePage() {
   const { t } = useTranslation();
@@ -43,7 +44,7 @@ function HomePage() {
           </p>
           
           {/* Feature Cards */}
-          <div className={`grid gap-6 mt-16 text-left max-w-6xl mx-auto md:grid-cols-2`}>
+          <div className={`grid gap-6 mt-16 text-left max-w-6xl mx-auto ${isWebappAdmin() ? 'md:grid-cols-3' : 'md:grid-cols-2'}`}>
             <div className="bg-white/10 backdrop-blur-sm rounded-xl p-6 border border-white/20 hover:bg-white/15 transition-colors">
               <div className="text-cyan-300 text-4xl mb-4">⚓</div>
               <h3 className="text-white font-semibold text-lg mb-2">{t('home.regattaManagement')}</h3>
@@ -55,6 +56,13 @@ function HomePage() {
               <h3 className="text-white font-semibold text-lg mb-2">{t('home.realTimeTracking')}</h3>
               <p className="text-blue-100">{t('dashboard.regattaMap')}</p>
             </div>
+
+            {/* RegattaScan: visibile solo agli admin loggati */}
+            <WebappLink className="bg-white/10 backdrop-blur-sm rounded-xl p-6 border border-white/20 hover:bg-white/15 transition-colors text-left cursor-pointer">
+              <div className="text-cyan-300 text-4xl mb-4">📷</div>
+              <h3 className="text-white font-semibold text-lg mb-2">RegattaScan</h3>
+              <p className="text-blue-100">{t('webapp.description', 'Riconoscimento numeri velici da foto')}</p>
+            </WebappLink>
           </div>
 
           {/* CTA */}

@@ -20,6 +20,14 @@ class Settings(BaseSettings):
     MAIL_PASSWORD: str | None = None
     MAIL_FROM: str = "noreply@sail.local"
 
+    # Indirizzo pubblico del frontend (usato nei link inviati per email)
+    FRONTEND_URL: str = "http://sail.local"
+
+    # Assistente giuria (servizio esterno sul computer con la GPU, fuori da Docker)
+    ASSISTENTE_URL: str = "http://host.docker.internal:8090"
+    ASSISTENTE_TOKEN: str | None = None
+    ASSISTENTE_TIMEOUT_S: float = 300.0
+
     # CORS
     ALLOWED_ORIGINS: list[str] = [
         "http://sail.local",

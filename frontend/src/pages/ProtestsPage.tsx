@@ -112,8 +112,11 @@ export function ProtestsPage() {
       const userId = userRes.data.id;
       const userEmail = userRes.data.email;
 
-      const match = entries.find((e: any) => 
-        e.user_id === userId || 
+      // is_mine è calcolato dal backend (titolare o membro dell'equipaggio):
+      // le email dell'equipaggio non vengono più inviate a chi non è staff
+      const match = entries.find((e: any) =>
+        e.is_mine ||
+        e.user_id === userId ||
         e.skipper_email === userEmail || 
         e.crew_members?.some((c: any) => c.email === userEmail)
       );
