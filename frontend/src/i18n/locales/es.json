@@ -749,7 +749,7 @@
         "openInCaseBook": "Abrir en el Case Book (página {{page}})",
         "openInCaseBookRange": "Abrir en el Case Book (páginas {{start}}-{{end}})",
         "hasDiagram": "Este caso tiene un diagrama: ver el PDF.",
-        "explanationTitle": "Explicación generada automáticamente (a verificar)",
+        "explanationTitle": "Explicación generada automáticamente",
         "explanationNote": "Escrita por un modelo de lenguaje pequeño: puede contener errores. Prevalece el resumen oficial del Case Book.",
         "decision": "Decisión",
         "application": "Aplicación al incidente",
@@ -792,6 +792,9 @@
         "pageShort": "p. {{page}}",
         "pagesShort": "pp. {{start}}–{{end}}",
         "openAt": "Abrir en el Case Book",
-        "generatedTag": "generada automáticamente"
+        "generatedTag": "generada automáticamente",
+        "proposedOutcome": "Resultado propuesto",
+        "caseDecision": "Decisión del caso",
+        "searchingCase": "Buscando el caso más adecuado…"
     }
 }

@@ -747,7 +747,7 @@
         "openInCaseBook": "Im Case Book öffnen (Seite {{page}})",
         "openInCaseBookRange": "Im Case Book öffnen (Seiten {{start}}-{{end}})",
         "hasDiagram": "Dieser Fall enthält ein Diagramm: siehe PDF.",
-        "explanationTitle": "Automatisch erzeugte Erklärung (zu prüfen)",
+        "explanationTitle": "Automatisch erzeugte Erklärung",
         "explanationNote": "Von einem kleinen Sprachmodell geschrieben: Sie kann Fehler enthalten. Maßgeblich ist die offizielle Zusammenfassung des Case Book.",
         "decision": "Entscheidung",
         "application": "Anwendung auf den Vorfall",
@@ -790,6 +790,9 @@
         "pageShort": "S. {{page}}",
         "pagesShort": "S. {{start}}–{{end}}",
         "openAt": "Im Case Book öffnen",
-        "generatedTag": "automatisch erzeugt"
+        "generatedTag": "automatisch erzeugt",
+        "proposedOutcome": "Vorgeschlagenes Ergebnis",
+        "caseDecision": "Entscheidung des Falls",
+        "searchingCase": "Ich suche den passendsten Fall…"
     }
 }

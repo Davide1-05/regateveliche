@@ -33,8 +33,15 @@ type TextOrList = string | string[] | null | undefined;
 
 interface AssistantAnswer {
   esito: 'caso' | 'nessun_caso';
+  // proposta di esito del servizio (presente anche con "nessun_caso"; assente nei servizi vecchi)
+  esito_proposto?: string;
   caso?: CaseInfo;
-  spiegazione?: { decisione?: TextOrList; applicazione?: TextOrList; da_verificare?: TextOrList };
+  spiegazione?: {
+    decisione?: TextOrList;
+    applicazione?: TextOrList;
+    esito_proposto?: string;
+    da_verificare?: TextOrList; // ancora nel JSON, ma non più mostrato
+  };
   altri_casi?: { numero: number; sintesi_ufficiale?: string; pagine_pdf?: PdfPages }[];
   ricerca?: { traduzione?: string; casi_trovati?: number[]; caso_scelto?: string | number; motivazione_scelta?: string };
   tempo_s?: number;
@@ -108,10 +115,17 @@ function Answer({ answer }: { answer: AssistantAnswer }) {
   const { t } = useTranslation();
   const caso = answer.caso;
   const sp = answer.spiegazione;
+  const hasCase = answer.esito === 'caso' && !!caso;
+  // l'esito è mostrato così com'è; se manca o è vuoto (servizio vecchio) il riquadro non compare
+  const outcome = (answer.esito_proposto || sp?.esito_proposto || '').trim();
+  // la riga "Decisione del caso" compare solo se il testo c'è
+  const decision = sp?.decisione;
+  const hasDecision = Array.isArray(decision) ? decision.some((line) => line.trim()) : !!decision?.trim();
 
   return (
     <div className="ag-answer">
-      {answer.esito === 'caso' && caso ? (
+      {/* 1. caso, sintesi ufficiale, link al PDF (oppure "nessun caso") */}
+      {hasCase && caso ? (
         <>
           <p className="ag-muted">
             {t('juryAssistant.caseLabel', { number: caso.numero })}
@@ -124,21 +138,24 @@ function Answer({ answer }: { answer: AssistantAnswer }) {
             </a>
           </p>
           {caso.ha_diagramma && <p className="ag-muted">{t('juryAssistant.hasDiagram')}</p>}
-
-          {sp && (
-            <>
-              <h4>{t('juryAssistant.explanationTitle')}</h4>
-              <p><strong>{t('juryAssistant.decision')}:</strong> <Text value={sp.decisione} /></p>
-              <p><strong>{t('juryAssistant.application')}:</strong> <Text value={sp.applicazione} /></p>
-              <p><strong>{t('juryAssistant.toVerify')}:</strong> <Text value={sp.da_verificare} /></p>
-            </>
-          )}
         </>
       ) : (
         <>
           <p className="ag-summary">{t('juryAssistant.noCase')}</p>
           <p className="ag-muted">{t('juryAssistant.noCaseHint')}</p>
         </>
+      )}
+
+      {/* 2. esito proposto */}
+      {outcome && (
+        <p className="ag-outcome">
+          <strong>{t('juryAssistant.proposedOutcome')}:</strong> {outcome}
+        </p>
+      )}
+
+      {/* 3. decisione del caso (titolo della spiegazione e "applicazione" non sono più mostrati) */}
+      {hasCase && hasDecision && (
+        <p><strong>{t('juryAssistant.caseDecision')}:</strong> <Text value={sp?.decisione} /></p>
       )}
 
       {caso?.testo_integrale && (
@@ -390,7 +407,7 @@ function AssistenteGiuriaPage() {
               <div className="ag-turn">
                 <div className="ag-question">{pending}</div>
                 <p className="ag-answer ag-muted" role="status">
-                  {seconds > 20 ? t('juryAssistant.searchingLong') : t('juryAssistant.searching')} {seconds} s
+                  {t('juryAssistant.searchingCase')} {seconds} s
                 </p>
               </div>
             )}

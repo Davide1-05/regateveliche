@@ -806,7 +806,7 @@
         "openInCaseBook": "Open in the Case Book (page {{page}})",
         "openInCaseBookRange": "Open in the Case Book (pages {{start}}-{{end}})",
         "hasDiagram": "This case has a diagram: see the PDF.",
-        "explanationTitle": "Automatically generated explanation (to be verified)",
+        "explanationTitle": "Automatically generated explanation",
         "explanationNote": "Written by a small language model: it may contain errors. The official Case Book summary prevails.",
         "decision": "Decision",
         "application": "Application to the incident",
@@ -849,6 +849,9 @@
         "pageShort": "p. {{page}}",
         "pagesShort": "pp. {{start}}–{{end}}",
         "openAt": "Open in the Case Book",
-        "generatedTag": "automatically generated"
+        "generatedTag": "automatically generated",
+        "proposedOutcome": "Proposed outcome",
+        "caseDecision": "Case decision",
+        "searchingCase": "Looking for the best matching case…"
     }
 }

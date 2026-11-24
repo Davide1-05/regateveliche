@@ -10,6 +10,8 @@
   --accent: #2563eb;
   --error: #b42318;
   --error-bg: #fef3f2;
+  --outcome-bg: #f3f7ff;
+  --outcome-border: #d6e2fb;
   color-scheme: light;
 }
 
@@ -23,6 +25,8 @@
   --accent: #6ea8fe;
   --error: #f97066;
   --error-bg: #3a1f1d;
+  --outcome-bg: #232a36;
+  --outcome-border: #34405a;
   color-scheme: dark;
 }
 
@@ -205,6 +209,15 @@
 
 .ag-muted {
   color: var(--muted);
+}
+
+/* esito proposto: riquadro leggermente evidenziato */
+.ag-answer .ag-outcome {
+  margin: 14px 0;
+  padding: 10px 14px;
+  border: 1px solid var(--outcome-border);
+  border-radius: 8px;
+  background: var(--outcome-bg);
 }
 
 .ag-small {
