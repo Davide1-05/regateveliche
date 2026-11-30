@@ -98,6 +98,9 @@
     "registeredBoats": "Bateaux Inscrits",
     "upcomingEvents": "Événements à venir",
     "quickActions": "Actions rapides",
+    "phaseBefore": "Avant la régate",
+    "phaseOnWater": "Sur l'eau",
+    "phaseAfter": "Après l'arrivée",
     "createNewRegatta": "Créer une nouvelle régate",
     "setupNewEvent": "Configurer un nouvel événement nautique",
     "joinRegatta": "Rejoindre une Régate",
@@ -726,7 +729,7 @@
         "menuLabel": "Assistant du jury",
         "eyebrow": "World Sailing Case Book 2025-2028",
         "title": "Assistant du jury",
-        "description": "Décrivez l'incident en italien : l'assistant trouve le cas pertinent du Case Book et l'explique.",
+        "description": "Décrivez l'incident : l'assistant trouve le cas pertinent du Case Book et l'explique.",
         "backToDashboard": "← Tableau de bord",
         "inputLabel": "Description de l'incident",
         "inputPlaceholder": "Ex. Deux bateaux bâbord amures s'approchent de la bouée au vent ; celui de l'extérieur demande de la place...",
@@ -782,7 +785,7 @@
         "emptyTitle": "Décrivez l'incident.",
         "emptySubtitle": "Qui était impliqué, où sur le parcours, ce qui s'est passé. L'assistant trouve le cas du Case Book applicable et l'explique.",
         "examplesLabel": "Essayez",
-        "composerPlaceholder": "Décrivez l'incident en italien…",
+        "composerPlaceholder": "Décrivez l'incident…",
         "composerHint": "Entrée pour chercher · Maj+Entrée pour un retour à la ligne",
         "send": "Trouver le cas",
         "consulting": "Consultation du Case Book",
@@ -793,6 +796,7 @@
         "generatedTag": "générée automatiquement",
         "proposedOutcome": "Résultat proposé",
         "caseDecision": "Décision du cas",
-        "searchingCase": "Je cherche le cas le plus adapté…"
+        "searchingCase": "Je cherche le cas le plus adapté…",
+        "cardDescription": "Trouvez le cas du Case Book pour une réclamation"
     }
 }

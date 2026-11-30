@@ -74,6 +74,88 @@ function DashboardPage() {
     reg.name.toLowerCase().includes(protestSearchQuery.toLowerCase())
   );
 
+  // Azioni rapide raggruppate per fase della giornata di regata
+  const quickCardClass = 'flex items-center gap-4 p-4 bg-white/5 border border-white/10 rounded-xl hover:bg-white/10 hover:border-cyan-400/30 transition-all group text-left cursor-pointer w-full';
+  const quickIconClass = 'w-11 h-11 shrink-0 rounded-lg border flex items-center justify-center group-hover:scale-105 transition-transform';
+
+  const quickPhases = [
+    {
+      key: 'before',
+      label: t('dashboard.phaseBefore'),
+      items: [
+        <Link key="regattas" to="/regattas" className={quickCardClass}>
+          {isAdmin ? (
+            <div className={`${quickIconClass} bg-cyan-500/15 border-cyan-400/20 text-cyan-300`}>
+              <PlusIcon className="w-5 h-5" />
+            </div>
+          ) : (
+            <div className={`${quickIconClass} bg-blue-500/15 border-blue-400/20 text-blue-300`}>
+              <BoatIcon className="w-5 h-5" />
+            </div>
+          )}
+          <div>
+            <p className="font-semibold text-white text-sm">{isAdmin ? t('dashboard.createRegatta') : t('dashboard.joinRegatta')}</p>
+            <p className="text-xs text-blue-200/80 mt-0.5">{isAdmin ? t('dashboard.createNewEvent') : t('dashboard.joinRegattaDesc')}</p>
+          </div>
+        </Link>,
+        <Link key="clubs" to="/clubs" className={quickCardClass}>
+          <div className={`${quickIconClass} bg-purple-500/15 border-purple-400/20 text-purple-300`}>
+            <ClubIcon className="w-5 h-5" />
+          </div>
+          <div>
+            <p className="font-semibold text-white text-sm">{isAdmin ? t('dashboard.manageClub') : t('dashboard.viewClubs')}</p>
+            <p className="text-xs text-blue-200/80 mt-0.5">{isAdmin ? t('dashboard.updateClubInfo') : t('dashboard.viewClubsDesc')}</p>
+          </div>
+        </Link>,
+      ],
+    },
+    {
+      key: 'water',
+      label: t('dashboard.phaseOnWater'),
+      items: [
+        <Link key="map" to="/map" className={quickCardClass}>
+          <div className={`${quickIconClass} bg-amber-500/15 border-amber-400/20 text-amber-300`}>
+            <MapTrackIcon className="w-5 h-5" />
+          </div>
+          <div>
+            <p className="font-semibold text-white text-sm">{t('dashboard.regattaMap')}</p>
+            <p className="text-xs text-blue-200/80 mt-0.5">{t('dashboard.gpsTracking')}</p>
+          </div>
+        </Link>,
+        isWebappAdmin() && (
+          <WebappLink key="scan" className={quickCardClass}>
+            <div className={`${quickIconClass} bg-emerald-500/15 border-emerald-400/20 text-emerald-300`}>
+              <CameraIcon className="w-5 h-5" />
+            </div>
+            <div>
+              <p className="font-semibold text-white text-sm">RegattaScan</p>
+              <p className="text-xs text-blue-200/80 mt-0.5">{t('webapp.description', 'Riconoscimento numeri velici da foto')}</p>
+            </div>
+          </WebappLink>
+        ),
+      ],
+    },
+    {
+      key: 'after',
+      label: t('dashboard.phaseAfter'),
+      items: [
+        canUseJuryAssistant() && (
+          <Link key="jury" to="/assistente-giuria" className={quickCardClass}>
+            <div className={`${quickIconClass} bg-rose-500/15 border-rose-400/20 text-rose-300`}>
+              <JuryScalesIcon className="w-5 h-5" />
+            </div>
+            <div>
+              <p className="font-semibold text-white text-sm">{t('juryAssistant.menuLabel')}</p>
+              <p className="text-xs text-blue-200/80 mt-0.5">{t('juryAssistant.cardDescription')}</p>
+            </div>
+          </Link>
+        ),
+      ],
+    },
+  ]
+    .map((phase) => ({ ...phase, items: phase.items.filter(Boolean) }))
+    .filter((phase) => phase.items.length > 0);
+
   return (
     <div className="min-h-screen">
       {/* Background overlay */}
@@ -220,74 +302,24 @@ function DashboardPage() {
               {t('dashboard.quickActions')}
             </h3>
             
-            <div className={`grid gap-4 ${isWebappAdmin() ? 'md:grid-cols-2 lg:grid-cols-4' : 'md:grid-cols-3'}`}>
-              {/* Card 1: Regate */}
-              {isAdmin ? (
-                <Link to="/regattas" className="flex items-center gap-4 p-4 bg-white/5 border border-white/10 rounded-xl hover:bg-white/10 hover:border-cyan-400/30 transition-all group">
-                  <div className="w-11 h-11 rounded-lg bg-cyan-500/15 border border-cyan-400/20 flex items-center justify-center text-cyan-300 group-hover:scale-105 transition-transform">
-                    <PlusIcon className="w-5 h-5" />
+            {/* Le azioni seguono la giornata di regata: prima, in acqua, dopo l'arrivo */}
+            <div className={`grid gap-6 ${quickPhases.length === 3 ? 'md:grid-cols-3' : quickPhases.length === 2 ? 'md:grid-cols-2' : ''}`}>
+              {quickPhases.map((phase, index) => (
+                <div key={phase.key} className="flex flex-col gap-3">
+                  <div className="flex items-center gap-2.5">
+                    <span className="w-6 h-6 shrink-0 rounded-full border border-cyan-300/40 bg-cyan-400/10 text-cyan-200 text-xs font-semibold flex items-center justify-center">
+                      {index + 1}
+                    </span>
+                    <span className="text-[11px] font-semibold uppercase tracking-wider text-blue-200/90 whitespace-nowrap">
+                      {phase.label}
+                    </span>
+                    {index < quickPhases.length - 1 && (
+                      <span className="hidden md:block flex-1 h-px bg-gradient-to-r from-white/25 to-transparent" />
+                    )}
                   </div>
-                  <div>
-                    <p className="font-semibold text-white text-sm">{t('dashboard.createRegatta')}</p>
-                    <p className="text-xs text-blue-200/80 mt-0.5">{t('dashboard.createNewEvent')}</p>
-                  </div>
-                </Link>
-              ) : (
-                <Link to="/regattas" className="flex items-center gap-4 p-4 bg-white/5 border border-white/10 rounded-xl hover:bg-white/10 hover:border-cyan-400/30 transition-all group">
-                  <div className="w-11 h-11 rounded-lg bg-blue-500/15 border border-blue-400/20 flex items-center justify-center text-blue-300 group-hover:scale-105 transition-transform">
-                    <BoatIcon className="w-5 h-5" />
-                  </div>
-                  <div>
-                    <p className="font-semibold text-white text-sm">{t('dashboard.joinRegatta')}</p>
-                    <p className="text-xs text-blue-200/80 mt-0.5">{t('dashboard.joinRegattaDesc')}</p>
-                  </div>
-                </Link>
-              )}
-
-              {/* Card 2: Club */}
-              {isAdmin ? (
-                <Link to="/clubs" className="flex items-center gap-4 p-4 bg-white/5 border border-white/10 rounded-xl hover:bg-white/10 hover:border-cyan-400/30 transition-all group">
-                  <div className="w-11 h-11 rounded-lg bg-purple-500/15 border border-purple-400/20 flex items-center justify-center text-purple-300 group-hover:scale-105 transition-transform">
-                    <ClubIcon className="w-5 h-5" />
-                  </div>
-                  <div>
-                    <p className="font-semibold text-white text-sm">{t('dashboard.manageClub')}</p>
-                    <p className="text-xs text-blue-200/80 mt-0.5">{t('dashboard.updateClubInfo')}</p>
-                  </div>
-                </Link>
-              ) : (
-                <Link to="/clubs" className="flex items-center gap-4 p-4 bg-white/5 border border-white/10 rounded-xl hover:bg-white/10 hover:border-cyan-400/30 transition-all group">
-                  <div className="w-11 h-11 rounded-lg bg-purple-500/15 border border-purple-400/20 flex items-center justify-center text-purple-300 group-hover:scale-105 transition-transform">
-                    <ClubIcon className="w-5 h-5" />
-                  </div>
-                  <div>
-                    <p className="font-semibold text-white text-sm">{t('dashboard.viewClubs')}</p>
-                    <p className="text-xs text-blue-200/80 mt-0.5">{t('dashboard.viewClubsDesc')}</p>
-                  </div>
-                </Link>
-              )}
-
-              {/* Card 3: Mappa Regata */}
-              <Link to="/map" className="flex items-center gap-4 p-4 bg-white/5 border border-white/10 rounded-xl hover:bg-white/10 hover:border-cyan-400/30 transition-all group">
-                <div className="w-11 h-11 rounded-lg bg-amber-500/15 border border-amber-400/20 flex items-center justify-center text-amber-300 group-hover:scale-105 transition-transform">
-                  <MapTrackIcon className="w-5 h-5" />
+                  {phase.items}
                 </div>
-                <div>
-                  <p className="font-semibold text-white text-sm">{t('dashboard.regattaMap')}</p>
-                  <p className="text-xs text-blue-200/80 mt-0.5">{t('dashboard.gpsTracking')}</p>
-                </div>
-              </Link>
-
-              {/* Card 4: RegattaScan (solo admin) */}
-              <WebappLink className="flex items-center gap-4 p-4 bg-white/5 border border-white/10 rounded-xl hover:bg-white/10 hover:border-cyan-400/30 transition-all group text-left cursor-pointer">
-                <div className="w-11 h-11 rounded-lg bg-emerald-500/15 border border-emerald-400/20 flex items-center justify-center text-emerald-300 group-hover:scale-105 transition-transform">
-                  <CameraIcon className="w-5 h-5" />
-                </div>
-                <div>
-                  <p className="font-semibold text-white text-sm">RegattaScan</p>
-                  <p className="text-xs text-blue-200/80 mt-0.5">{t('webapp.description', 'Riconoscimento numeri velici da foto')}</p>
-                </div>
-              </WebappLink>
+              ))}
             </div>
           </section>
 

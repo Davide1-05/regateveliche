@@ -3,10 +3,30 @@ import { useTranslation } from 'react-i18next'
 import backgroundImg from '../images/background.png'
 import LanguageSwitcher from '../components/LanguageSwitcher'
 import WebappLink, { isWebappAdmin } from '../components/WebappLink'
+import { canUseJuryAssistant } from '../utils/roles'
 //questa pagina è la home page dell'applicazione, che mostra un'immagine di sfondo con un overlay, una sezione hero con titolo e sottotitolo, alcune schede delle funzionalità principali e un footer. La visualizzazione della scheda "Tactical Analysis" dipende dallo stato del plugin "tactical_dashboard".
 function HomePage() {
   const { t } = useTranslation();
-  
+  // I 4 riquadri sono sempre visibili. RegattaScan e Assistente giuria si aprono solo per chi ha il ruolo giusto;
+  // chi non ha fatto l'accesso va al login, chi è collegato senza permesso vede il riquadro solo come presentazione.
+  const isLoggedIn = Boolean(localStorage.getItem('access_token'));
+  const cardClass = 'block bg-white/10 backdrop-blur-sm rounded-xl p-6 border border-white/20 hover:bg-white/15 transition-colors text-left';
+
+  const scanContent = (
+    <>
+      <div className="text-cyan-300 text-4xl mb-4">📷</div>
+      <h3 className="text-white font-semibold text-lg mb-2">RegattaScan</h3>
+      <p className="text-blue-100">{t('webapp.description', 'Riconoscimento numeri velici da foto')}</p>
+    </>
+  );
+  const juryContent = (
+    <>
+      <div className="text-cyan-300 text-4xl mb-4">⚖️</div>
+      <h3 className="text-white font-semibold text-lg mb-2">{t('juryAssistant.menuLabel')}</h3>
+      <p className="text-blue-100">{t('juryAssistant.cardDescription')}</p>
+    </>
+  );
+
   return (
     <div className="relative min-h-screen">
       {/* Background Image with Overlay */}
@@ -44,7 +64,7 @@ function HomePage() {
           </p>
           
           {/* Feature Cards */}
-          <div className={`grid gap-6 mt-16 text-left max-w-6xl mx-auto ${isWebappAdmin() ? 'md:grid-cols-3' : 'md:grid-cols-2'}`}>
+          <div className="grid gap-6 mt-16 text-left max-w-6xl mx-auto md:grid-cols-2 lg:grid-cols-4">
             <div className="bg-white/10 backdrop-blur-sm rounded-xl p-6 border border-white/20 hover:bg-white/15 transition-colors">
               <div className="text-cyan-300 text-4xl mb-4">⚓</div>
               <h3 className="text-white font-semibold text-lg mb-2">{t('home.regattaManagement')}</h3>
@@ -57,12 +77,23 @@ function HomePage() {
               <p className="text-blue-100">{t('dashboard.regattaMap')}</p>
             </div>
 
-            {/* RegattaScan: visibile solo agli admin loggati */}
-            <WebappLink className="bg-white/10 backdrop-blur-sm rounded-xl p-6 border border-white/20 hover:bg-white/15 transition-colors text-left cursor-pointer">
-              <div className="text-cyan-300 text-4xl mb-4">📷</div>
-              <h3 className="text-white font-semibold text-lg mb-2">RegattaScan</h3>
-              <p className="text-blue-100">{t('webapp.description', 'Riconoscimento numeri velici da foto')}</p>
-            </WebappLink>
+            {/* RegattaScan: si apre solo per gli admin */}
+            {isWebappAdmin() ? (
+              <WebappLink className={`${cardClass} cursor-pointer`}>{scanContent}</WebappLink>
+            ) : isLoggedIn ? (
+              <div className={cardClass}>{scanContent}</div>
+            ) : (
+              <Link to="/login" className={cardClass}>{scanContent}</Link>
+            )}
+
+            {/* Assistente giuria: si apre per giuria, ufficiali di regata e admin */}
+            {canUseJuryAssistant() ? (
+              <Link to="/assistente-giuria" className={cardClass}>{juryContent}</Link>
+            ) : isLoggedIn ? (
+              <div className={cardClass}>{juryContent}</div>
+            ) : (
+              <Link to="/login" className={cardClass}>{juryContent}</Link>
+            )}
           </div>
 
           {/* CTA */}

@@ -98,6 +98,9 @@
     "registeredBoats": "Registered Boats",
     "upcomingEvents": "Upcoming Events",
     "quickActions": "Quick Actions",
+    "phaseBefore": "Before the race",
+    "phaseOnWater": "On the water",
+    "phaseAfter": "After the finish",
     "createNewRegatta": "Create New Regatta",
     "setupNewEvent": "Set up a new sailing event",
     "createRegatta": "Create Regatta",
@@ -785,7 +788,7 @@
         "menuLabel": "Jury assistant",
         "eyebrow": "World Sailing Case Book 2025-2028",
         "title": "Jury assistant",
-        "description": "Describe the incident in Italian: the assistant finds the relevant Case Book case and explains it.",
+        "description": "Describe the incident: the assistant finds the relevant Case Book case and explains it.",
         "backToDashboard": "← Dashboard",
         "inputLabel": "Incident description",
         "inputPlaceholder": "E.g. Two port-tack boats approach the windward mark; the outside boat asks for room...",
@@ -841,7 +844,7 @@
         "emptyTitle": "Describe the incident.",
         "emptySubtitle": "Who was involved, where on the course, what happened. The assistant finds the Case Book case that applies and explains it.",
         "examplesLabel": "Try",
-        "composerPlaceholder": "Describe the incident in Italian…",
+        "composerPlaceholder": "Describe the incident…",
         "composerHint": "Enter to search · Shift+Enter for a new line",
         "send": "Find the case",
         "consulting": "Consulting the Case Book",
@@ -852,6 +855,7 @@
         "generatedTag": "automatically generated",
         "proposedOutcome": "Proposed outcome",
         "caseDecision": "Case decision",
-        "searchingCase": "Looking for the best matching case…"
+        "searchingCase": "Looking for the best matching case…",
+        "cardDescription": "Find the Case Book case for a protest"
     }
 }

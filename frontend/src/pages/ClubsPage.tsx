@@ -72,7 +72,6 @@ const emptyForm = {
   city: '',
   postal_code: '',
   country: '',
-  certification_level: 'bronze',
 }
 
 export function ClubsPage() {
@@ -86,7 +85,6 @@ export function ClubsPage() {
   const [filteredClubs, setFilteredClubs] = useState<Club[]>([])
   const [loading, setLoading] = useState(true)
   const [searchQuery, setSearchQuery] = useState('')
-  const [certificationFilter, setCertificationFilter] = useState<string>('all')
   const [countryFilter, setCountryFilter] = useState<string>('all')
   const [showCreateModal, setShowCreateModal] = useState(false)
   const [editingClub, setEditingClub] = useState<Club | null>(null)
@@ -113,10 +111,6 @@ export function ClubsPage() {
       )
     }
 
-    if (certificationFilter !== 'all') {
-      filtered = filtered.filter(c => c.certification_level === certificationFilter)
-    }
-
     if (countryFilter !== 'all') {
       filtered = filtered.filter(
         c => (c.country || '').toLowerCase() === countryFilter.toLowerCase()
@@ -124,7 +118,7 @@ export function ClubsPage() {
     }
 
     setFilteredClubs(filtered)
-  }, [clubs, searchQuery, certificationFilter, countryFilter])
+  }, [clubs, searchQuery, countryFilter])
 
   const fetchClubs = async () => {
     try {
@@ -220,18 +214,7 @@ export function ClubsPage() {
       city: club.city || '',
       postal_code: club.postal_code || '',
       country: club.country || '',
-      certification_level: club.certification_level || 'bronze',
     })
-  }
-
-  const getCertificationBadge = (level: string) => {
-    const badges: Record<string, string> = {
-      bronze: 'bg-amber-100 text-amber-800 border-amber-300',
-      silver: 'bg-gray-200 text-gray-700 border-gray-400',
-      gold: 'bg-yellow-100 text-yellow-800 border-yellow-300',
-      platinum: 'bg-cyan-100 text-cyan-800 border-cyan-300',
-    }
-    return badges[level] || badges.bronze
   }
 
   if (loading) {
@@ -284,18 +267,6 @@ export function ClubsPage() {
               className="px-3 py-1.5 border border-white/20 bg-white/10 rounded-lg text-sm focus:ring-2 focus:ring-cyan-400 text-blue-100 placeholder-blue-300 outline-none"
             />
 
-            <select
-              value={certificationFilter}
-              onChange={(e) => setCertificationFilter(e.target.value)}
-              className="px-3 py-1.5 border border-white/20 bg-white/10 rounded-lg text-sm focus:ring-2 focus:ring-cyan-400 text-blue-100 outline-none cursor-pointer [&>option]:bg-slate-800 [&>option]:text-white"
-            >
-              <option value="all">{t('clubsPage.allLevels')}</option>
-              <option value="bronze">{t('clubsPage.bronze')}</option>
-              <option value="silver">{t('clubsPage.silver')}</option>
-              <option value="gold">{t('clubsPage.gold')}</option>
-              <option value="platinum">{t('clubsPage.platinum')}</option>
-            </select>
-
             {/* Filtro Dropdown per Nazione */}
             <select
               value={countryFilter}
@@ -333,11 +304,8 @@ export function ClubsPage() {
             filteredClubs.map((club) => (
               <div key={club.id} className="bg-white/10 backdrop-blur-sm rounded-xl shadow-sm border border-white/20 p-6 hover:bg-white/15 transition-colors flex flex-col justify-between">
                 <div>
-                  <div className="flex items-start justify-between mb-3">
+                  <div className="mb-3">
                     <h3 className="font-semibold text-lg text-white">{club.name}</h3>
-                    <span className={`px-2 py-0.5 rounded-full text-xs font-medium border ${getCertificationBadge(club.certification_level)}`}>
-                      {club.certification_level.toUpperCase()}
-                    </span>
                   </div>
 
                   <p className="text-sm text-blue-300 mb-4">{club.email}</p>
@@ -457,13 +425,6 @@ export function ClubsPage() {
                 ))}
               </select>
 
-              <select value={formData.certification_level} onChange={(e) => setFormData({ ...formData, certification_level: e.target.value })} className="w-full px-3 py-2 bg-slate-700 border border-slate-600 rounded-lg text-white focus:ring-2 focus:ring-cyan-400 text-sm outline-none cursor-pointer [&>option]:bg-slate-800 [&>option]:text-white">
-                <option value="bronze">{t('clubsPage.bronze')}</option>
-                <option value="silver">{t('clubsPage.silver')}</option>
-                <option value="gold">{t('clubsPage.gold')}</option>
-                <option value="platinum">{t('clubsPage.platinum')}</option>
-              </select>
-
               <div className="flex gap-3 pt-3">
                 <button type="button" onClick={handleCloseCreate} className="flex-1 px-4 py-2 bg-slate-700 text-white rounded-lg hover:bg-slate-600 transition-colors text-sm cursor-pointer">{t('common.cancel')}</button>
                 <button type="submit" className="flex-1 px-4 py-2 bg-cyan-500 hover:bg-cyan-600 text-white rounded-lg text-sm font-medium transition-colors cursor-pointer">{t('clubsPage.create')}</button>
@@ -500,13 +461,6 @@ export function ClubsPage() {
                     {c}
                   </option>
                 ))}
-              </select>
-
-              <select value={formData.certification_level} onChange={(e) => setFormData({ ...formData, certification_level: e.target.value })} className="w-full px-3 py-2 bg-slate-700 border border-slate-600 rounded-lg text-white focus:ring-2 focus:ring-cyan-400 text-sm outline-none cursor-pointer [&>option]:bg-slate-800 [&>option]:text-white">
-                <option value="bronze">{t('clubsPage.bronze')}</option>
-                <option value="silver">{t('clubsPage.silver')}</option>
-                <option value="gold">{t('clubsPage.gold')}</option>
-                <option value="platinum">{t('clubsPage.platinum')}</option>
               </select>
 
               <div className="flex gap-3 pt-3">

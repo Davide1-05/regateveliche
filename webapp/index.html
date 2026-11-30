@@ -4,7 +4,8 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>RegattaScan</title>
-  <!-- libreria usata da pipeline.js per far girare il modello OCR nel browser -->
+  <!-- COLLEGAMENTO PIPELINE: ONNX Runtime Web, caricato da CDN. Crea l'oggetto globale "ort"
+       che pipeline.js usa per eseguire nel browser i modelli PaddleOCR convertiti in ONNX -->
   <script src="https://cdn.jsdelivr.net/npm/onnxruntime-web@1.17.1/dist/ort.min.js"></script>
   <style>
     body {
@@ -20,7 +21,6 @@
     header h1 { margin: 0; font-size: 24px; }
     header p { margin: 4px 0 0 0; font-size: 13px; }
 
-    /* stessa colonna centrale per il titolo e per i riquadri */
     .contenitore {
       max-width: 800px;
       margin: 0 auto;
@@ -34,7 +34,6 @@
     }
     .box h2 { margin-top: 0; font-size: 18px; color: #1d4e89; }
 
-    /* riquadro della foto: durante il riconoscimento ci compare sopra la scritta */
     #area-foto {
       position: relative;
       height: 260px;
@@ -83,9 +82,8 @@
     th { background-color: #1d4e89; color: white; }
     td button { margin: 0; padding: 4px 8px; }
     .vuoto { text-align: center; color: #888; }
-    .scorri { overflow-x: auto; } /* sul telefono la tabella scorre di lato */
+    .scorri { overflow-x: auto; }
 
-    /* messaggio che compare in basso a destra */
     #messaggio {
       display: none;
       position: fixed;
@@ -126,7 +124,8 @@
       <h2>2. Dati</h2>
       <form id="form-record">
         <label for="numero">Numero velico:</label>
-        <input type="text" id="numero" placeholder="Es. ITA 12345" required>
+        <!-- MODIFICA: nel campo va solo il numero, quindi l'esempio non mostra più la sigla -->
+        <input type="text" id="numero" placeholder="Es. 12345" required>
         <p>Classe: <b id="classe">-</b></p>
         <p>Nazione: <b id="nazione">-</b></p>
         <button type="submit" id="btn-salva" disabled>Salva nel registro</button>
@@ -152,7 +151,15 @@
 
   <div id="messaggio"></div>
 
+  <!-- COLLEGAMENTO PIPELINE: lo script è un modulo ES, così può importare le funzioni della
+       pipeline. I moduli (e il download dei modelli fatto da pipeline.js) funzionano solo se la
+       pagina è aperta da un server http://, non con doppio clic sul file (file://) -->
   <script type="module">
+    // COLLEGAMENTO PIPELINE: l'interfaccia usa una sola funzione della pipeline OCR.
+    // recognizeSailNumbers(foto) riceve il file della foto e restituisce { tokens, text }:
+    // tokens = parole lette, text = testo completo (es. "C420 9540").
+    // Tutto il lavoro sui modelli (pre-elaborazione, rilevamento, riconoscimento, CTC)
+    // avviene dentro pipeline.js; l'interfaccia non lo conosce e non lo modifica.
     import { recognizeSailNumbers } from './pipeline.js';
     import { ricavaNazione } from './nazioni.js';
 
@@ -174,25 +181,68 @@
     const tabella = document.getElementById('tabella');
     const messaggio = document.getElementById('messaggio');
 
-    // il registro resta nel browser anche se chiudo la pagina
     let registro = JSON.parse(localStorage.getItem('registro_vele')) || [];
     let foto = null;
     let timerMessaggio = null;
 
-    function trovaClasse(numero) {
-      const parole = numero.toUpperCase().split(' ');
-      return parole.find(p => CLASSI.includes(p)) || 'non riconosciuta';
+    // MODIFICA: prima classe e nazione venivano ricavate dal testo del campo numero.
+    // Ora nel campo resta solo il numero, quindi classe e nazione trovate nel testo
+    // letto dall'OCR (o scritto a mano) vengono conservate in queste due variabili.
+    let classeCorrente = null;
+    let nazioneCorrente = null;
+
+    // MODIFICA: restituisce null invece di 'non riconosciuta' (la scritta la aggiunge aggiornaDati)
+    function trovaClasse(testo) {
+      const parole = testo.toUpperCase().split(/\s+/);
+      return parole.find(p => CLASSI.includes(p)) || null;
     }
 
-    function trovaNazione(numero) {
-      const naz = ricavaNazione(numero);
-      return naz ? naz.code + ' - ' + naz.name : 'non riconosciuta';
+    // MODIFICA: restituisce null invece di 'non riconosciuta' (la scritta la aggiunge aggiornaDati)
+    function trovaNazione(testo) {
+      const naz = ricavaNazione(testo);
+      return naz ? naz.code + ' - ' + naz.name : null;
     }
 
+    // MODIFICA: dal testo letto tiene solo il numero velico.
+    // Esempi: "C420 9540" -> "9540", "USA 34" -> "34", "ITA12345" -> "12345"
+    function estraiNumero(testo, classe) {
+      if (!testo) return null;
+      // maiuscole, simboli sostituiti da spazi, divisione in parole
+      let parole = testo.toUpperCase().replace(/[^A-Z0-9]+/g, ' ').trim().split(' ');
+      // separa una sigla attaccata al numero: "ITA12345" -> "ITA", "12345"
+      parole = parole.flatMap(p => {
+        const m = p.match(/^([A-Z]{3})(\d+)$/);
+        return m ? [m[1], m[2]] : [p];
+      });
+      // toglie la classe (es. "C420", "470") così le sue cifre non diventano il numero
+      if (classe) parole = parole.filter(p => p !== classe.toUpperCase());
+      // tiene solo le parole fatte di sole cifre
+      const numeri = parole.filter(p => /^\d{1,6}$/.test(p));
+      if (numeri.length === 0) return null;
+      // se ce n'è più di uno prende il più lungo (a parità, l'ultimo)
+      return numeri.reduce((a, b) => (b.length >= a.length ? b : a));
+    }
+
+    // MODIFICA: ricava classe e nazione dal testo completo, poi nel campo lascia solo il numero.
+    // L'ordine conta: se si togliesse prima il resto, classe e nazione andrebbero perse.
+    // daOcr = true: testo letto dall'OCR, sostituisce classe e nazione;
+    // daOcr = false: testo scritto a mano, aggiorna solo ciò che è stato scritto
+    // (scrivendo "9540" restano classe e nazione dell'OCR, scrivendo "USA 34" la nazione diventa USA)
+    function applicaTesto(testo, daOcr) {
+      const classe = trovaClasse(testo);
+      const nazione = trovaNazione(testo);
+      if (daOcr || classe) classeCorrente = classe;
+      if (daOcr || nazione) nazioneCorrente = nazione;
+      inputNumero.value = estraiNumero(testo, classe) || '';
+      aggiornaDati();
+    }
+
+    // MODIFICA: mostra classe e nazione conservate, non più ricavate dal campo numero
     function aggiornaDati() {
       const numero = inputNumero.value.trim();
-      testoClasse.textContent = numero ? trovaClasse(numero) : '-';
-      testoNazione.textContent = numero ? trovaNazione(numero) : '-';
+      const haDati = numero || classeCorrente || nazioneCorrente;
+      testoClasse.textContent = haDati ? (classeCorrente || 'non riconosciuta') : '-';
+      testoNazione.textContent = haDati ? (nazioneCorrente || 'non riconosciuta') : '-';
       btnSalva.disabled = !numero;
     }
 
@@ -200,7 +250,14 @@
       localStorage.setItem('registro_vele', JSON.stringify(registro));
     }
 
-    // tipo: 'ok', 'errore' o 'info' (cambia il colore)
+    // MODIFICA: i record salvati prima di questa modifica avevano nel numero anche classe
+    // e nazione (es. "C420 9540"): li ripulisco lasciando solo le cifre
+    registro.forEach(r => {
+      const n = estraiNumero(r.numero, r.classe);
+      if (n) r.numero = n;
+    });
+    salvaRegistro();
+
     function mostraMessaggio(testo, tipo) {
       messaggio.textContent = testo;
       messaggio.className = tipo;
@@ -256,6 +313,8 @@
         mostraMessaggio('Seleziona un file immagine valido.', 'errore');
         return;
       }
+      // COLLEGAMENTO PIPELINE: il file scelto viene conservato in "foto"
+      // ed è proprio questo che verrà passato a recognizeSailNumbers
       foto = file;
       anteprima.src = URL.createObjectURL(file);
       anteprima.style.display = 'block';
@@ -264,27 +323,41 @@
       mostraMessaggio('Foto caricata.', 'ok');
     }
 
-    // i due input file sono nascosti, i pulsanti li "cliccano"
     document.getElementById('btn-carica').addEventListener('click', () => inputFile.click());
     document.getElementById('btn-fotocamera').addEventListener('click', () => inputCamera.click());
     inputFile.addEventListener('change', () => caricaFoto(inputFile.files[0]));
     inputCamera.addEventListener('change', () => caricaFoto(inputCamera.files[0]));
 
-    // OCR con pipeline.js: mentre lavora, sopra la foto compare la scritta
+    // COLLEGAMENTO PIPELINE: è il punto in cui interfaccia e pipeline si incontrano.
+    // Al clic si mostra "Riconoscimento in corso...", si passa la foto alla pipeline e si
+    // aspetta il risultato (la funzione è asincrona: i modelli impiegano un po' di tempo).
     btnRiconosci.addEventListener('click', async () => {
       caricamento.style.display = 'flex';
       btnRiconosci.disabled = true;
       try {
         const risultato = await recognizeSailNumbers(foto);
+        // COLLEGAMENTO PIPELINE: tokens vuoto = la pipeline non ha letto nessun testo
         if (risultato.tokens.length > 0) {
-          inputNumero.value = risultato.text;
-          mostraMessaggio('Letto: ' + risultato.text, 'ok');
+          // MODIFICA: prima il testo completo finiva direttamente nel campo numero
+          // (inputNumero.value = risultato.text); ora passa da applicaTesto
+          applicaTesto(risultato.text, true);
+          if (inputNumero.value) {
+            mostraMessaggio('Letto: ' + risultato.text, 'ok');
+          } else {
+            // MODIFICA: testo letto ma senza cifre (es. un marchio della vela)
+            mostraMessaggio('Letto "' + risultato.text + '" ma nessun numero: scrivilo a mano.', 'errore');
+          }
         } else {
+          // MODIFICA: nessun testo letto, azzero anche classe e nazione conservate
+          classeCorrente = null;
+          nazioneCorrente = null;
           inputNumero.value = '';
+          aggiornaDati();
           mostraMessaggio('Nessun numero riconosciuto, scrivilo a mano.', 'errore');
         }
-        aggiornaDati();
       } catch (errore) {
+        // COLLEGAMENTO PIPELINE: l'errore più comune è la pagina aperta con file://,
+        // che impedisce di caricare pipeline.js e i file dei modelli
         console.error(errore);
         mostraMessaggio('Errore nel riconoscimento. La pagina va aperta da un server (http://).', 'errore');
       }
@@ -292,19 +365,28 @@
       btnRiconosci.disabled = false;
     });
 
-    // se correggo il numero a mano, classe e nazione si aggiornano
+    // MODIFICA: mentre si scrive si aggiorna solo lo stato del pulsante Salva;
+    // uscendo dal campo, se si è scritto anche classe o nazione (es. "USA 34"),
+    // queste vengono aggiornate e nel campo resta solo il numero
     inputNumero.addEventListener('input', aggiornaDati);
+    inputNumero.addEventListener('change', () => applicaTesto(inputNumero.value, false));
 
-    // uso il submit del form così si può salvare anche premendo Invio
     document.getElementById('form-record').addEventListener('submit', (e) => {
       e.preventDefault();
-      // qui il numero non è mai vuoto: con il campo vuoto il pulsante Salva è disabilitato
-      const numero = inputNumero.value.trim().toUpperCase();
+      // MODIFICA: salvando con Invio l'evento change può non partire,
+      // quindi il campo viene ripulito anche qui
+      applicaTesto(inputNumero.value, false);
+      const numero = inputNumero.value;
+      if (!numero) {
+        mostraMessaggio('Inserisci il numero velico.', 'errore');
+        return;
+      }
 
+      // MODIFICA: classe e nazione vengono dalle variabili conservate, non dal campo numero
       registro.unshift({
         numero: numero,
-        classe: trovaClasse(numero),
-        nazione: trovaNazione(numero),
+        classe: classeCorrente || 'non riconosciuta',
+        nazione: nazioneCorrente || 'non riconosciuta',
         data: new Date().toLocaleString('it-IT')
       });
       salvaRegistro();
@@ -312,6 +394,9 @@
       mostraTabella();
       mostraMessaggio('Record salvato.', 'ok');
       inputNumero.value = '';
+      // MODIFICA: dopo il salvataggio si riparte da zero anche per classe e nazione
+      classeCorrente = null;
+      nazioneCorrente = null;
       aggiornaDati();
     });
 
@@ -329,7 +414,6 @@
       mostraMessaggio(nomeFile + ' scaricato.', 'ok');
     }
 
-    // uso ; perché la data contiene una virgola e Excel in italiano usa ;
     document.getElementById('btn-csv').addEventListener('click', () => {
       let csv = 'Numero;Classe;Nazione;Data\n';
       for (const r of registro) {

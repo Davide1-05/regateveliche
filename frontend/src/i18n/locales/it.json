@@ -106,6 +106,9 @@
   "registeredBoats": "Barche Registrate",
   "upcomingEvents": "Eventi Imminenti",
   "quickActions": "Azioni Rapide",
+  "phaseBefore": "Prima della regata",
+  "phaseOnWater": "In acqua",
+  "phaseAfter": "Dopo l'arrivo",
   "createNewRegatta": "Nuova Regata",
   "setupNewEvent": "Configura un nuovo evento velico",
   "createRegatta": "Crea Regata",
@@ -791,7 +794,7 @@
         "menuLabel": "Assistente giuria",
         "eyebrow": "World Sailing Case Book 2025-2028",
         "title": "Assistente giuria",
-        "description": "Descrivi l'incidente in italiano: l'assistente cerca il caso pertinente del Case Book e lo spiega.",
+        "description": "Descrivi l'incidente: l'assistente cerca il caso pertinente del Case Book e lo spiega.",
         "backToDashboard": "← Dashboard",
         "inputLabel": "Descrizione dell'incidente",
         "inputPlaceholder": "Es. Due barche mure a sinistra si avvicinano alla boa di bolina; quella esterna chiede acqua...",
@@ -847,7 +850,7 @@
         "emptyTitle": "Descrivi l'incidente.",
         "emptySubtitle": "Chi era coinvolto, dove si trovava sul percorso, che cosa è successo. L'assistente cerca il caso del Case Book che si applica e te lo spiega.",
         "examplesLabel": "Prova con",
-        "composerPlaceholder": "Descrivi l'incidente in italiano…",
+        "composerPlaceholder": "Descrivi l'incidente…",
         "composerHint": "Invio per cercare · Maiusc+Invio per andare a capo",
         "send": "Cerca il caso",
         "consulting": "Consulto il Case Book",
@@ -858,6 +861,7 @@
         "generatedTag": "generata automaticamente",
         "proposedOutcome": "Esito proposto",
         "caseDecision": "Decisione del caso",
-        "searchingCase": "Sto cercando il caso più adatto…"
+        "searchingCase": "Sto cercando il caso più adatto…",
+        "cardDescription": "Trova il caso del Case Book per una protesta"
     }
 }
